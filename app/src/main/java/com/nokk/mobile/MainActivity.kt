@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Allinea la cronologia con il server quando si torna sull'app.
         viewModel.syncChats()
+        // Cerca una versione nuova anche senza riavviare l'app.
+        viewModel.checkForUpdates(manual = false)
     }
 
     override fun onNewIntent(intent: Intent) {

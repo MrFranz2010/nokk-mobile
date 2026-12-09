@@ -59,9 +59,10 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 
 ## Aggiornamenti
 
-L'app si aggiorna da sola, senza Play Store: all'avvio (al massimo una volta
-al giorno) legge l'ultima release del canale configurato, confronta la versione
-con quella installata e mostra un avviso in alto con le note. Il pulsante
+L'app si aggiorna da sola, senza Play Store: all'avvio e ogni volta che torni
+nell'app (al massimo una volta ogni sei ore) legge l'ultima release del canale
+configurato, confronta la versione con quella installata e mostra un avviso in
+alto con le note. Il pulsante
 *Aggiorna* scarica l'APK, verifica dimensione e SHA-256 dichiarati e apre
 l'installer di sistema; i dati e la sessione restano.
 

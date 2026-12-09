@@ -8,6 +8,7 @@ import com.nokk.mobile.data.AppRelease
 import com.nokk.mobile.data.Bot
 import com.nokk.mobile.data.BotTemplate
 import com.nokk.mobile.data.isNewerVersion
+import com.nokk.mobile.data.shouldCheckUpdates
 import com.nokk.mobile.data.ChatMessage
 import com.nokk.mobile.data.Conversation
 import com.nokk.mobile.data.mergeChats
@@ -264,14 +265,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Controlla l'ultima release. Automatico una volta al giorno, oppure
-     * subito quando l'utente preme "Controlla".
+     * Controlla l'ultima release. Automatico all'avvio e quando l'app torna in
+     * primo piano, al massimo ogni sei ore; subito quando l'utente preme
+     * "Controlla".
      */
     fun checkForUpdates(manual: Boolean = true) {
         if (_state.value.updateChecking) return
-        val last = prefs.lastUpdateCheck
-        val fresh = System.currentTimeMillis() - last < DAY_MILLIS
-        if (!manual && last != 0L && fresh) return
+        // Non disturbare un download o un'installazione già in corso.
+        if (_state.value.updateProgress != null) return
+        val now = System.currentTimeMillis()
+        if (!manual && !shouldCheckUpdates(prefs.lastUpdateCheck, now, AUTO_CHECK_INTERVAL_MILLIS)) return
         _state.update { it.copy(updateChecking = true, updateError = null) }
         viewModelScope.launch {
             try {
@@ -1220,7 +1223,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         const val TAB_BOTS = 2
         const val TAB_SETTINGS = 3
 
-        /** Un controllo automatico al giorno è sufficiente. */
-        private const val DAY_MILLIS = 24L * 60 * 60 * 1000
+        /** Controllo automatico al massimo ogni sei ore. */
+        private const val AUTO_CHECK_INTERVAL_MILLIS = 6L * 60 * 60 * 1000
     }
 }

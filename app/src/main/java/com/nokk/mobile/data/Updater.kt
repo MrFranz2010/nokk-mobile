@@ -40,6 +40,23 @@ fun isNewerVersion(latest: String, current: String): Boolean {
     return false
 }
 
+/**
+ * True quando è ora di un controllo automatico degli aggiornamenti.
+ *
+ * Un orologio spostato indietro non deve bloccare i controlli per sempre:
+ * in quel caso si controlla subito.
+ */
+fun shouldCheckUpdates(
+    lastCheckMillis: Long,
+    nowMillis: Long,
+    minIntervalMillis: Long,
+): Boolean {
+    if (lastCheckMillis <= 0L) return true
+    if (minIntervalMillis <= 0L) return true
+    val elapsed = nowMillis - lastCheckMillis
+    return elapsed < 0L || elapsed >= minIntervalMillis
+}
+
 /** Legge la risposta di GitHub (release più recente) e sceglie l'APK. */
 fun releaseFromJson(json: JSONObject): AppRelease? {
     if (json.optBoolean("draft")) return null
