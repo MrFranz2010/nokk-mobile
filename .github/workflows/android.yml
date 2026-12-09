@@ -43,7 +43,7 @@ jobs:
           ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
       - name: Allega l'APK alla build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: nokk-mobile-release
           path: app/build/outputs/apk/release/app-release.apk
