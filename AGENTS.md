@@ -1,0 +1,33 @@
+# Istruzioni per chi lavora su NOKK Mobile
+
+Questo repository contiene **solo** l'app Android di NOKK. Il server NOKK (le due
+varianti web, desktop e hosting) vive nel repository `ai`:
+<https://github.com/MrFranz2010/ai>. Non aggiungere qui file del server e non
+modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
+`/api/bots`, `/api/chat`, `/api/jobs/{id}`, `/api/planner`, `/api/updates`).
+
+## Struttura
+
+- `app/src/main/java/com/nokk/mobile/` — activity, view model, schermate Compose.
+- `app/src/main/java/com/nokk/mobile/data/` — preferenze, client HTTP, sincronizzazione chat.
+- `app/src/main/java/com/nokk/mobile/widget/` — widget Glance.
+- `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`, `UpdateVersionTest`).
+- `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare
+  nel repository: senza una firma stabile Android rifiuta l'aggiornamento.
+
+## Build e test
+
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Serve JDK 17 e Android SDK 35. Il workflow `.github/workflows/android.yml` fa gli
+stessi passi su ogni push e pubblica la release sui tag `mobile-v*`.
+
+## Regole
+
+- La versione sta in `app/build.gradle.kts` (`versionCode`, `versionName`): alza
+  entrambe a ogni rilascio e aggiorna `release-notes.md`.
+- Una versione si pubblica solo con un tag `mobile-vX.Y`, mai con un APK nel
+  repository: l'app legge la release più recente di questo repository.
+- Non inserire chiavi API, password o indirizzi del server nel codice.

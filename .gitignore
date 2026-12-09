@@ -1,0 +1,12 @@
+# Solo l'app Android: build, cache e file locali.
+.gradle/
+build/
+app/build/
+local.properties
+.kotlin/
+*.apk
+*.keystore
+*.jks
+# Firma stabile e pubblica dell'app: deve restare versionata (vedi README.md).
+!signing/nokk-release.jks
+artifacts/
