@@ -81,9 +81,9 @@ jobs:
             echo "Il tag $tag esiste già nel repository ai: salto la copia."
             exit 0
           fi
-          notes="APK di NOKK Mobile ${ver}. Questa versione chiude il vecchio canale di aggiornamento: dopo l'installazione l'app legge MrFranz2010/nokk-mobile."
+          avviso="Questa copia serve ai telefoni che leggono ancora gli aggiornamenti dal repository ai. Dopo l'installazione l'app legge MrFranz2010/nokk-mobile."
+          notes="APK di NOKK Mobile ${ver}."$'\n\n'"$avviso"
           if [ -f release-notes.md ]; then
-            chiusura="Questa versione chiude il vecchio canale di aggiornamento: dopo l'installazione l'app legge MrFranz2010/nokk-mobile."
-            notes="$(cat release-notes.md)"$'\n\n'"$chiusura"
+            notes="$(cat release-notes.md)"$'\n\n'"$avviso"
           fi
           gh release create "$tag" "$apk" --repo MrFranz2010/ai --title "NOKK Mobile ${ver}" --notes "$notes" --latest
