@@ -57,6 +57,17 @@ fun shouldCheckUpdates(
     return elapsed < 0L || elapsed >= minIntervalMillis
 }
 
+/**
+ * True quando le impronte SHA-256 delle firme coincidono.
+ *
+ * Serve a rifiutare un APK firmato con un'altra chiave prima di passarlo
+ * all'installer di sistema.
+ */
+fun sameSignature(first: List<String>, second: List<String>): Boolean {
+    if (first.isEmpty() || second.isEmpty()) return false
+    return first.toSet() == second.toSet()
+}
+
 /** Legge la risposta di GitHub (release più recente) e sceglie l'APK. */
 fun releaseFromJson(json: JSONObject): AppRelease? {
     if (json.optBoolean("draft")) return null

@@ -1,0 +1,20 @@
+version: 2
+
+# Aggiornamenti automatici delle dipendenze: una pull request a settimana
+# per Gradle e per le azioni del workflow.
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["dipendenze"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["dipendenze"]

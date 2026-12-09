@@ -9,6 +9,7 @@ import com.nokk.mobile.data.Bot
 import com.nokk.mobile.data.BotTemplate
 import com.nokk.mobile.data.isNewerVersion
 import com.nokk.mobile.data.shouldCheckUpdates
+import com.nokk.mobile.data.sameSignature
 import com.nokk.mobile.data.ChatMessage
 import com.nokk.mobile.data.Conversation
 import com.nokk.mobile.data.mergeChats
@@ -20,6 +21,8 @@ import com.nokk.mobile.data.SessionExpired
 import com.nokk.mobile.data.normaliseBaseUrl
 import com.nokk.mobile.data.providerFormProblem
 import com.nokk.mobile.ui.ThemeChoice
+import com.nokk.mobile.ui.archiveSignatureDigests
+import com.nokk.mobile.ui.installedSignatureDigests
 import com.nokk.mobile.widget.BotsWidget
 import com.nokk.mobile.widget.PipelineWidget
 import com.nokk.mobile.widget.QuickChatWidget
@@ -324,6 +327,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     release,
                     java.io.File(getApplication<Application>().cacheDir, "updates/nokk-${release.versionName}.apk"),
                 ) { percent -> _state.update { it.copy(updateProgress = percent) } }
+                val app = getApplication<Application>()
+                val firmaOk = sameSignature(
+                    installedSignatureDigests(app),
+                    archiveSignatureDigests(app, file),
+                )
+                if (!firmaOk) {
+                    file.delete()
+                    _state.update {
+                        it.copy(
+                            updateProgress = null,
+                            updateError = "L'APK scaricato non è firmato con la chiave di NOKK.",
+                        )
+                    }
+                    return@launch
+                }
                 _state.update { it.copy(updateProgress = null, updateReady = file) }
             } catch (error: Exception) {
                 _state.update {
