@@ -12,8 +12,8 @@ android {
         applicationId = "com.nokk.mobile"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.7"
+        versionCode = 9
+        versionName = "1.8"
     }
 
     // Firma stabile e pubblica: ogni APK (locale o dalla CI) ha la stessa

@@ -1,7 +1,7 @@
-NOKK Mobile 1.7
+NOKK Mobile 1.8
 
-- Menù e finestre con angoli più netti: i bordi non sono più così tondi.
-- Barra di scrittura più sottile, come la barra di ricerca: campo a una riga alto 46 dp invece del riquadro grande di prima.
-- Pulsante invio più compatto e allineato alla nuova barra.
+- Il controllo degli aggiornamenti parte anche quando torni nell'app, al massimo ogni sei ore: una versione nuova arriva senza riavviare.
+- Se l'orologio del telefono va indietro, il controllo non resta bloccato.
+- Un controllo automatico non disturba un download o un'installazione già in corso.
 
 Installa sopra la versione precedente: chat, bot e sessione restano.
