@@ -70,10 +70,21 @@ l'installer di sistema; i dati e la sessione restano.
   *Impostazioni → Aggiornamenti app → Cambia canale*; va bene qualsiasi JSON
   con la stessa forma (`tag_name`, `assets[].browser_download_url`).
 - **Pubblicare una versione**: alza `versionCode` e `versionName` in
-  `app/build.gradle.kts`, poi crea un tag `mobile-vX.Y` e pushalo. Il workflow
-  `android` compila e pubblica la release con l'APK allegato; le note vengono da
-  `release-notes.md` se presente. Ogni versione passa sempre da GitHub
-  Releases, mai da un file nel repository.
+  `app/build.gradle.kts`, aggiorna `release-notes.md`, poi crea un tag
+  `mobile-vX.Y` e pushalo. Il workflow `android` compila e pubblica la release
+  con l'APK allegato; le note vengono da `release-notes.md` se presente. Ogni
+  versione passa sempre da GitHub Releases, mai da un file nel repository.
+- **Controlli prima della build**: il workflow esegue
+  `.github/scripts/check-version.sh`. Se il tag `mobile-vX.Y` non corrisponde a
+  `versionName`, o se `versionCode` non è maggiore di quello del tag
+  precedente, la build si ferma. Così due release diverse non possono più
+  avere la stessa versione.
+- **Vecchio canale `ai`**: se nel repository c'è il secret `AI_REPO_TOKEN` (un
+  token con il permesso di scrivere release su `MrFranz2010/ai`), la stessa
+  release viene copiata anche lì con lo stesso tag e lo stesso APK. Serve
+  finché ci sono telefoni con un'app precedente che legge gli aggiornamenti da
+  `ai`. Quando non ce ne sono più, togli il passaggio «Copia la release nel
+  repository ai» dal workflow e il secret.
 - Su Android 8+ la prima installazione manuale richiede di consentire a NOKK
   l'installazione di app: l'app apre da sola la schermata giusta.
 

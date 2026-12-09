@@ -30,4 +30,6 @@ stessi passi su ogni push e pubblica la release sui tag `mobile-v*`.
   entrambe a ogni rilascio e aggiorna `release-notes.md`.
 - Una versione si pubblica solo con un tag `mobile-vX.Y`, mai con un APK nel
   repository: l'app legge la release più recente di questo repository.
+- Prima della build `.github/scripts/check-version.sh` rifiuta un tag che non
+  corrisponde a `versionName` o che ripete il `versionCode` del tag precedente.
 - Non inserire chiavi API, password o indirizzi del server nel codice.
