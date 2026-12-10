@@ -132,6 +132,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putString(KEY_JOB_SNAPSHOT, value).apply()
         }
 
+    /** Copia locale del piano, per le letture senza rete. */
+    var plannerCache: String
+        get() = prefs.getString(KEY_PLANNER_CACHE, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_PLANNER_CACHE, value).apply()
+        }
+
     /** Riepilogo compatto per il widget Occhio. */
     var eyeSummary: String
         get() = prefs.getString(KEY_EYE_SUMMARY, "").orEmpty()
@@ -181,6 +188,7 @@ class NokkPrefs(context: Context) {
         const val KEY_JOB_SNAPSHOT = "job_snapshot"
         const val KEY_EYE_CHECK = "eye_checked_at"
         const val KEY_EYE_SUMMARY = "eye_summary"
+        const val KEY_PLANNER_CACHE = "planner_cache"
         const val KEY_NOTIFY_JOBS = "notify_jobs"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */

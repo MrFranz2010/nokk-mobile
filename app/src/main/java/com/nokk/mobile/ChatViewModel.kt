@@ -20,6 +20,8 @@ import com.nokk.mobile.data.PendingMessage
 import com.nokk.mobile.data.Providers
 import com.nokk.mobile.data.addPending
 import com.nokk.mobile.data.decodeOutbox
+import com.nokk.mobile.data.decodePlanner
+import com.nokk.mobile.data.encodePlanner
 import com.nokk.mobile.data.encodeEyeCard
 import com.nokk.mobile.data.eyeCard
 import com.nokk.mobile.data.eyeSummary
@@ -107,6 +109,7 @@ data class UiState(
     val eyeCheckedAt: Long = 0L,
     val eyeError: String? = null,
     val notifyJobs: Boolean = true,
+    val plannerFromCache: Boolean = false,
 ) {
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeChatId }
@@ -161,6 +164,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 ?: saved.first().id
             commitConversations(saved, active)
         }
+        loadCachedPlanner()
         if (prefs.loggedIn) {
             refreshBots()
             loadProviderSettings()
@@ -169,6 +173,19 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             syncChats()
         }
         checkForUpdates(manual = false)
+    }
+
+    /** Mostra subito il piano salvato, prima di chiedere al server. */
+    private fun loadCachedPlanner() {
+        val cached = decodePlanner(prefs.plannerCache)
+        if (cached.events.isEmpty() && cached.tasks.isEmpty()) return
+        _state.update {
+            it.copy(
+                plannerEvents = cached.events,
+                plannerTasks = cached.tasks,
+                plannerFromCache = true,
+            )
+        }
     }
 
     private fun storedConversations(): List<Conversation> {
@@ -430,12 +447,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val payload = client.planner(base)
+                prefs.plannerCache = encodePlanner(payload)
                 _state.update {
                     it.copy(
                         plannerEvents = payload.events,
                         plannerTasks = payload.tasks,
                         plannerLoading = false,
                         plannerError = null,
+                        plannerFromCache = false,
                     )
                 }
             } catch (expired: SessionExpired) {
@@ -444,6 +463,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update {
                     it.copy(
                         plannerLoading = false,
+                        plannerFromCache = it.plannerTasks.isNotEmpty() || it.plannerEvents.isNotEmpty(),
                         plannerError = error.message ?: "Piano non disponibile.",
                     )
                 }
@@ -1264,8 +1284,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             var problems = 0
             try {
                 val payload = client.planner(base)
+                prefs.plannerCache = encodePlanner(payload)
                 _state.update {
-                    it.copy(plannerEvents = payload.events, plannerTasks = payload.tasks)
+                    it.copy(
+                        plannerEvents = payload.events,
+                        plannerTasks = payload.tasks,
+                        plannerFromCache = false,
+                    )
                 }
             } catch (expired: SessionExpired) {
                 expireSession()

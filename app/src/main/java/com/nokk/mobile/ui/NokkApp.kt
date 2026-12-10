@@ -16,13 +16,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.style.TextOverflow
+import android.app.Activity
 import android.content.Intent
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import com.nokk.mobile.data.Bot
 import com.nokk.mobile.data.BotTemplate
 import com.nokk.mobile.data.Pipeline
 import com.nokk.mobile.data.PlannerItem
 import com.nokk.mobile.data.Providers
 import kotlinx.coroutines.delay
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,6 +66,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -68,6 +74,8 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -108,10 +116,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nokk.mobile.ChatViewModel
 import com.nokk.mobile.UiState
 import com.nokk.mobile.data.ChatMessage
+import com.nokk.mobile.data.Conversation
+import com.nokk.mobile.data.eyeSummary
 
 private val AccentGradient = listOf(Color(0xFF9A8CFF), Color(0xFF5FD3C4))
 
@@ -121,6 +132,15 @@ fun NokkApp(viewModel: ChatViewModel) {
     if (!state.loggedIn) {
         LoginScreen(state, onLogin = viewModel::login)
         return
+    }
+    val attention = remember(state.plannerEvents, state.plannerTasks, state.pipelines, state.bots) {
+        eyeSummary(
+            events = state.plannerEvents,
+            tasks = state.plannerTasks,
+            pipelines = state.pipelines,
+            bots = state.bots,
+            today = java.time.LocalDate.now().toString(),
+        ).attentionCount
     }
     Scaffold(
         modifier = Modifier.imePadding(),
@@ -157,7 +177,15 @@ fun NokkApp(viewModel: ChatViewModel) {
                 NavigationBarItem(
                     selected = state.tab == ChatViewModel.TAB_EYE,
                     onClick = { viewModel.setTab(ChatViewModel.TAB_EYE) },
-                    icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (attention > 0) Badge { Text("$attention") }
+                            },
+                        ) {
+                            Icon(Icons.Filled.Star, contentDescription = null)
+                        }
+                    },
                     label = { Text("Occhio") },
                     colors = navColors(),
                 )
@@ -436,6 +464,18 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
             },
         )
     }
+    val appContext = LocalContext.current
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+            if (!spoken.isNullOrBlank()) {
+                viewModel.setDraft(listOf(state.draft.trim(), spoken).filter { it.isNotBlank() }.joinToString(" "))
+            }
+        }
+    }
     var showSearch by remember { mutableStateOf(false) }
     if (showSearch) {
         SearchDialog(state, viewModel) { showSearch = false }
@@ -453,6 +493,35 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
             }
             IconButton(onClick = viewModel::newChat) {
                 Icon(Icons.Filled.Add, contentDescription = "Nuova chat")
+            }
+            Box {
+                var showMenu by remember { mutableStateOf(false) }
+                IconButton(onClick = { showMenu = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Altre azioni")
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Condividi questa chat") },
+                        onClick = {
+                            showMenu = false
+                            state.activeConversation?.let { shareConversation(appContext, it) }
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Copia l'ultima risposta") },
+                        onClick = {
+                            showMenu = false
+                            val last = state.messages.lastOrNull { it.role == "assistant" }
+                            if (last != null) {
+                                val clipboard = appContext.getSystemService(android.content.ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("NOKK", last.content),
+                                )
+                                Toast.makeText(appContext, "Risposta copiata.", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                }
             }
         }
         LazyColumn(
@@ -518,7 +587,21 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
             )
-            Spacer(Modifier.width(8.dp))
+            IconButton(
+                onClick = {
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "it-IT")
+                        putExtra(RecognizerIntent.EXTRA_PROMPT, "Parla: NOKK scrive")
+                    }
+                    runCatching { voice.launch(intent) }.onFailure {
+                        Toast.makeText(appContext, "Dettatura non disponibile su questo telefono.", Toast.LENGTH_SHORT).show()
+                    }
+                },
+            ) {
+                Text("🎙", fontSize = 18.sp)
+            }
+            Spacer(Modifier.width(4.dp))
             FilledIconButton(
                 onClick = { viewModel.send() },
                 enabled = !state.sending && state.draft.isNotBlank(),
@@ -625,6 +708,23 @@ private fun MessageBubble(message: ChatMessage) {
     }
 }
 
+/** Testo leggibile di una conversazione, per condividerla da qualsiasi app. */
+private fun shareConversation(context: android.content.Context, chat: Conversation) {
+    val text = buildString {
+        append(chat.title).append("\n\n")
+        for (message in chat.messages) {
+            append(if (message.role == "user") "Tu: " else "NOKK: ")
+            append(message.content).append("\n\n")
+        }
+        append("Da NOKK")
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(Intent.createChooser(intent, "Condividi la chat"))
+}
+
 private fun plannerDate(text: String): String = text.replace("T", " ").take(16)
 
 @Composable
@@ -661,6 +761,14 @@ private fun PlanScreen(state: UiState, viewModel: ChatViewModel) {
                 selected = section == 1,
                 onClick = { section = 1 },
                 label = { Text("Calendario ${state.plannerEvents.size}") },
+            )
+        }
+        if (state.plannerFromCache) {
+            Text(
+                "Piano salvato sul telefono: le modifiche vanno online appena torna la rete.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
             )
         }
         state.plannerNotice?.let { message ->

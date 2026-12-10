@@ -8,8 +8,10 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 
 - **Chat**: messaggi con risposta in streaming (interrogazione del job, come la
   web app) e scelta del provider già configurato su NOKK. Il testo delle
-  risposte si può selezionare e copiare. La scelta dei bot non sta più nella
-  chat: i bot hanno una sezione propria.
+  risposte si può selezionare e copiare; il menu ⋮ condivide l'intera chat o
+  copia l'ultima risposta. Il microfono scrive al posto tuo (dettatura del
+  telefono, italiano). La scelta dei bot non sta più nella chat: i bot hanno
+  una sezione propria.
 - **Bot** (*sezione separata*): elenco dei bot del server con ricerca, badge (avvio automatico,
   comandi, ricordi) e le stesse azioni del pannello web: usa, modifica,
   esegui adesso, duplica ed elimina. I modelli (`templates`) creano un bot
@@ -27,12 +29,14 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   attenzione: pipeline in corso, in attesa di scelta o in errore, bot che
   hanno fallito l'ultima esecuzione, attività in ritardo o in scadenza oggi e
   il prossimo evento. Ogni riga apre la sezione giusta; l'ultimo controllo è
-  scritto in fondo. Si aggiorna con l'icona in alto, all'ingresso nella
+  scritto in fondo. Il numero di cose da guardare compare come pallino sulla
+  voce *Occhio*. Si aggiorna con l'icona in alto, all'ingresso nella
   schermata e con `nokk://eye`.
 - **Piano personale**: sezione *Piano* con attività (scadenza, spunta,
   eliminazione) e calendario (eventi con data e ora), letti e salvati su
   `/api/planner`: gli stessi del pannello web. L'icona 🤖 su una riga porta
-  l'attività nella chat, già scritta come domanda.
+  l'attività nella chat, già scritta come domanda. Una copia del piano resta
+  sul telefono: senza rete vedi l'ultima versione scaricata.
 - **Ricerca**: dalla chat (icona lente) si cerca in una volta sola fra titoli
   e testi delle chat, attività del piano e bot; un risultato apre la sezione
   corrispondente.
