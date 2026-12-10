@@ -23,6 +23,20 @@ class OverviewTest {
     }
 
     @Test
+    fun ilWidgetMostraPrimaGliErrori() {
+        val summary = eyeSummary(
+            emptyList(),
+            listOf(task("Tardi", "2026-12-01")),
+            listOf(pipeline("Sito", "error")),
+            emptyList(),
+            "2026-12-10",
+        )
+        val card = eyeCard(summary)
+        assertEquals("bad", card.health)
+        assertEquals("⛔", card.lines.first().first)
+    }
+
+    @Test
     fun pipelineRottaPortaARosso() {
         val summary = eyeSummary(
             emptyList(),
@@ -75,6 +89,21 @@ class OverviewTest {
     fun senzaEventiNonCENessunProssimo() {
         val summary = eyeSummary(emptyList(), emptyList(), emptyList(), emptyList(), "2026-12-10")
         assertNull(summary.nextEvent)
+    }
+
+    @Test
+    fun ilWidgetRileggeIlRiepilogo() {
+        val card = EyeCard("warn", 2, listOf("⚠️" to "Bollette in ritardo", "📌" to "Esame"))
+        val decoded = decodeEyeCard(encodeEyeCard(card))
+        assertEquals("warn", decoded?.health)
+        assertEquals(2, decoded?.attention)
+        assertEquals(card.lines, decoded?.lines)
+    }
+
+    @Test
+    fun riepilogoRottoNonRompeIlWidget() {
+        assertNull(decodeEyeCard(""))
+        assertNull(decodeEyeCard("spazzatura"))
     }
 
     @Test

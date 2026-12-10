@@ -48,6 +48,7 @@
                 <data android:scheme="nokk" android:host="chat" />
                 <data android:scheme="nokk" android:host="bots" />
                 <data android:scheme="nokk" android:host="pipeline" />
+                <data android:scheme="nokk" android:host="eye" />
             </intent-filter>
 
             <meta-data
@@ -100,6 +101,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/bots_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.EyeWidgetReceiver"
+            android:exported="false"
+            android:label="@string/widget_eye_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/eye_widget_info" />
         </receiver>
 
         <receiver

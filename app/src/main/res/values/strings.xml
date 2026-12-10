@@ -17,4 +17,6 @@
     <string name="shortcut_pipeline_long">Idee, sviluppo e revisione tra bot</string>
     <string name="shortcut_eye_short">Occhio</string>
     <string name="shortcut_eye_long">Apri Occhio: tutto ciò che conta</string>
+    <string name="widget_eye_name">NOKK · occhio</string>
+    <string name="widget_eye_description">Stato di pipeline, bot e piano in un colpo</string>
 </resources>

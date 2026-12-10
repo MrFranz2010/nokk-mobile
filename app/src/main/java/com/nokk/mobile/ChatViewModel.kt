@@ -20,6 +20,9 @@ import com.nokk.mobile.data.PendingMessage
 import com.nokk.mobile.data.Providers
 import com.nokk.mobile.data.addPending
 import com.nokk.mobile.data.decodeOutbox
+import com.nokk.mobile.data.encodeEyeCard
+import com.nokk.mobile.data.eyeCard
+import com.nokk.mobile.data.eyeSummary
 import com.nokk.mobile.data.encodeOutbox
 import com.nokk.mobile.data.removePending
 import com.nokk.mobile.data.SessionExpired
@@ -31,6 +34,7 @@ import com.nokk.mobile.ui.installedSignatureDigests
 import com.nokk.mobile.notify.scheduleJobWatch
 import com.nokk.mobile.notify.stopJobWatch
 import com.nokk.mobile.widget.BotsWidget
+import com.nokk.mobile.widget.EyeWidget
 import com.nokk.mobile.widget.PipelineWidget
 import com.nokk.mobile.widget.QuickChatWidget
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1304,6 +1308,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 problems++
             }
             val now = System.currentTimeMillis()
+            val fresh = _state.value
+            prefs.eyeSummary = encodeEyeCard(
+                eyeCard(
+                    eyeSummary(
+                        events = fresh.plannerEvents,
+                        tasks = fresh.plannerTasks,
+                        pipelines = fresh.pipelines,
+                        bots = fresh.bots,
+                        today = java.time.LocalDate.now().toString(),
+                    ),
+                ),
+            )
             prefs.lastEyeCheck = now
             _state.update {
                 it.copy(
@@ -1411,6 +1427,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { QuickChatWidget().updateAll(application) }
             runCatching { BotsWidget().updateAll(application) }
             runCatching { PipelineWidget().updateAll(application) }
+            runCatching { EyeWidget().updateAll(application) }
         }
     }
 

@@ -47,12 +47,13 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 - **Più chat**: ogni conversazione ha titolo e cronologia propria e resta
   salvata sul telefono; l'elenco si apre da *Chat → icona elenco*, con nuova
   chat ed eliminazione.
-- **Widget**: quattro widget Glance. `NOKK · chat rapida` mostra l'ultima
+- **Widget**: cinque widget Glance. `NOKK · chat rapida` mostra l'ultima
   risposta con i pulsanti Apri chat / Bot; `NOKK · bot` elenca i primi bot
   con le scorciatoie Apri bot e Nuovo bot; `NOKK · pipeline` mostra topic e
   stato della pipeline più recente; `NOKK · chiedi` è una barra di ricerca
-  che apre l'app con la casella di scrittura già attiva. Si aggiornano quando
-  l'app cambia i dati.
+  che apre l'app con la casella di scrittura già attiva; `NOKK · occhio`
+  mostra lo stato di pipeline, bot e piano con il pulsante Apri Occhio. Si
+  aggiornano quando l'app cambia i dati.
 - **Permessi**: all'avvio l'app legge `/api/session` e mostra solo le sezioni
   consentite (chat, piano, bot); un server che non conosce un permesso resta
   compatibile e non nasconde nulla.
@@ -178,7 +179,7 @@ o l'approvazione di un comando.
   tag `mobile-v*`.
 - `app/src/main/java/com/nokk/mobile/ui/` — schermate Compose.
 - `app/src/main/java/com/nokk/mobile/widget/` — widget Glance (chat rapida,
-  bot, pipeline).
+  bot, pipeline, occhio).
 - `app/src/main/java/com/nokk/mobile/notify/` — controllo periodico di
   pipeline e bot (`JobWatchWorker`) e notifiche.
 - `app/src/main/res/xml/` — scorciatoie, widget e politica di rete.

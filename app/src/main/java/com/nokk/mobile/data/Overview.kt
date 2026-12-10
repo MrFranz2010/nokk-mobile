@@ -71,3 +71,47 @@ fun pipelineLabel(pipeline: Pipeline): String = when (pipeline.status) {
     "error" -> "Errore"
     else -> if (pipeline.status.isBlank()) "In attesa" else pipeline.status
 }
+
+/** Dati minimi del widget: stato, quante cose guardare, tre righe. */
+data class EyeCard(
+    val health: String,
+    val attention: Int,
+    val lines: List<Pair<String, String>> = emptyList(),
+)
+
+/** Testo salvato nelle preferenze: una riga per campo, righe "emoji|testo". */
+fun encodeEyeCard(card: EyeCard): String = buildString {
+    append(card.health).append('\n')
+    append(card.attention).append('\n')
+    for ((emoji, text) in card.lines.take(3)) {
+        append(emoji).append('|').append(text.replace('\n', ' ')).append('\n')
+    }
+}
+
+fun decodeEyeCard(raw: String): EyeCard? {
+    if (raw.isBlank()) return null
+    val rows = raw.lines()
+    val health = rows.getOrNull(0)?.takeIf { it in setOf("ok", "warn", "bad") } ?: return null
+    val attention = rows.getOrNull(1)?.toIntOrNull() ?: 0
+    val lines = rows.drop(2).mapNotNull { row ->
+        val parts = row.split("|", limit = 2)
+        if (parts.size == 2 && parts[1].isNotBlank()) parts[0] to parts[1] else null
+    }
+    return EyeCard(health, attention, lines)
+}
+
+/** Costruisce le tre righe più utili per il widget. */
+fun eyeCard(summary: EyeSummary): EyeCard {
+    val lines = buildList {
+        summary.failingPipelines.firstOrNull()?.let { add("⛔" to it.topic.ifBlank { "Pipeline in errore" }) }
+        summary.waitingPipelines.firstOrNull()?.let { add("🤔" to it.topic.ifBlank { "Scegli un'idea" }) }
+        summary.failingBots.firstOrNull()?.let { add(it.emoji to "${it.name} in errore") }
+        summary.overdueTasks.firstOrNull()?.let { add("⚠️" to "${it.title} in ritardo") }
+        summary.dueTodayTasks.firstOrNull()?.let { add("📌" to "${it.title} scade oggi") }
+        summary.nextEvent?.let { add("📅" to it.title) }
+        summary.runningPipelines.firstOrNull()?.let {
+            add("⚙️" to it.topic.ifBlank { "Pipeline in corso" })
+        }
+    }
+    return EyeCard(summary.health, summary.attentionCount, lines)
+}
