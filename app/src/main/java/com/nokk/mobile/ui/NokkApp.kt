@@ -628,7 +628,7 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
-        if (!state.sending && state.messages.lastOrNull()?.role == "user") {
+        if (!state.sending && state.outboxCount == 0 && state.messages.lastOrNull()?.role == "user") {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

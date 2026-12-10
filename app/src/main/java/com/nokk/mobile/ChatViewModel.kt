@@ -1219,7 +1219,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun retryLastMessage() {
         val current = _state.value
-        if (current.sending) return
+        if (current.sending || current.outboxCount > 0) return
         val chat = current.activeConversation ?: return
         val last = chat.messages.lastOrNull() ?: return
         if (last.role != "user") return
