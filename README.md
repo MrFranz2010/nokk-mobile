@@ -31,8 +31,9 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   attenzione: pipeline in corso, in attesa di scelta o in errore, bot che
   hanno fallito l'ultima esecuzione, attività in ritardo o in scadenza oggi e
   il prossimo evento. Ogni riga apre la sezione giusta; l'ultimo controllo è
-  scritto in fondo. Il numero di cose da guardare compare come pallino sulla
-  voce *Occhio*. Si aggiorna con l'icona in alto, all'ingresso nella
+  scritto in fondo, e la spunta sulle attività in ritardo o di oggi le segna
+  come fatte. Il numero di cose da guardare compare come pallino sulla voce
+  *Occhio*. Si aggiorna con l'icona in alto, all'ingresso nella
   schermata e con `nokk://eye`.
 - **Piano personale**: sezione *Piano* con attività (scadenza, spunta,
   eliminazione) e calendario (eventi con data e ora), letti e salvati su

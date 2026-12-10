@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -165,6 +166,7 @@ fun EyeScreen(state: UiState, viewModel: ChatViewModel) {
                     subtitle = "In ritardo dal ${task.dueDate}",
                     highlight = true,
                     onClick = { viewModel.setTab(ChatViewModel.TAB_PLAN) },
+                    onDone = { viewModel.togglePlannerTask(task) },
                 )
             }
             items(summary.dueTodayTasks) { task ->
@@ -173,6 +175,7 @@ fun EyeScreen(state: UiState, viewModel: ChatViewModel) {
                     title = task.title,
                     subtitle = "Scade oggi",
                     onClick = { viewModel.setTab(ChatViewModel.TAB_PLAN) },
+                    onDone = { viewModel.togglePlannerTask(task) },
                 )
             }
             summary.nextEvent?.let { event ->
@@ -258,6 +261,7 @@ private fun EyeRow(
     subtitle: String,
     highlight: Boolean = false,
     onClick: () -> Unit,
+    onDone: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -288,6 +292,15 @@ private fun EyeRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (onDone != null) {
+            IconButton(onClick = onDone) {
+                Icon(
+                    Icons.Filled.Check,
+                    contentDescription = "Segna come fatta: $title",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
     }
 }
