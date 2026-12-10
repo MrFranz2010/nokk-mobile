@@ -45,7 +45,8 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   barra "messaggi in attesa"). La coda tiene al massimo 20 messaggi.
 - **Avvisi di lavori e bot**: con WorkManager l'app controlla ogni 15 minuti
   pipeline e bot e manda una notifica quando una pipeline finisce, si rompe o
-  chiede una scelta, o quando un bot va in errore. Un avviso non si ripete per
+  chiede una scelta, o quando un bot va in errore, e ricorda una volta al
+  giorno le attività di oggi e quelle in ritardo. Un avviso non si ripete per
   lo stesso evento. L'interruttore è in *Impostazioni*; su Android 13+ serve il
   permesso notifiche, chiesto al primo avvio.
 - **Più chat**: ogni conversazione ha titolo e cronologia propria e resta

@@ -15,7 +15,8 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
   pipeline e bot con WorkManager e notifiche.
 - `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`,
   `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
-  `JobSnapshotTest`, `SignatureCheckTest`, `UpdateScheduleTest`).
+  `JobSnapshotTest`, `RemindersTest`, `PlannerCacheTest`, `SignatureCheckTest`,
+  `UpdateScheduleTest`).
 - `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare
   nel repository: senza una firma stabile Android rifiuta l'aggiornamento.
 

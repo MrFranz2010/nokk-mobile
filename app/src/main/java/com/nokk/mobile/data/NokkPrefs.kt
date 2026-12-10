@@ -132,6 +132,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putString(KEY_JOB_SNAPSHOT, value).apply()
         }
 
+    /** Chiavi `id|giorno` dei promemoria già mostrati. */
+    var reminderKeys: Set<String>
+        get() = prefs.getStringSet(KEY_REMINDERS, emptySet()).orEmpty().toSet()
+        set(value) {
+            prefs.edit().putStringSet(KEY_REMINDERS, value).apply()
+        }
+
     /** Copia locale del piano, per le letture senza rete. */
     var plannerCache: String
         get() = prefs.getString(KEY_PLANNER_CACHE, "").orEmpty()
@@ -189,6 +196,7 @@ class NokkPrefs(context: Context) {
         const val KEY_EYE_CHECK = "eye_checked_at"
         const val KEY_EYE_SUMMARY = "eye_summary"
         const val KEY_PLANNER_CACHE = "planner_cache"
+        const val KEY_REMINDERS = "reminder_keys"
         const val KEY_NOTIFY_JOBS = "notify_jobs"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */

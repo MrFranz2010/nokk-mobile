@@ -16,6 +16,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.nokk.mobile.NokkApplication
 import com.nokk.mobile.data.JobChange
+import com.nokk.mobile.data.planReminders
 import com.nokk.mobile.data.SessionExpired
 import com.nokk.mobile.data.detectJobChanges
 import com.nokk.mobile.data.jobSnapshot
@@ -38,8 +39,17 @@ class JobWatchWorker(appContext: Context, params: WorkerParameters) :
         return try {
             val pipelines = app.client.pipelines(prefs.baseUrl)
             val bots = app.client.botsPayload(prefs.baseUrl).bots
-            val changes = detectJobChanges(prefs.jobSnapshot, pipelines, bots)
+            val changes = detectJobChanges(prefs.jobSnapshot, pipelines, bots).toMutableList()
             prefs.jobSnapshot = jobSnapshot(pipelines, bots)
+            // Promemoria del piano: se il piano non si legge, il resto funziona lo stesso.
+            runCatching { app.client.planner(prefs.baseUrl) }.getOrNull()?.let { planner ->
+                val today = java.time.LocalDate.now().toString()
+                val plan = planReminders(planner.tasks, today, prefs.reminderKeys)
+                changes.addAll(plan.changes)
+                if (plan.keys.isNotEmpty()) {
+                    prefs.reminderKeys = plan.keys.filter { it.endsWith("|$today") }.toSet()
+                }
+            }
             for (change in changes) post(change)
             Result.success()
         } catch (_: SessionExpired) {
