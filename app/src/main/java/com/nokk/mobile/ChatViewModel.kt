@@ -1213,6 +1213,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Rimanda l'ultimo messaggio quando non è arrivata la risposta.
+     * Toglie il messaggio dalla cronologia e lo invia di nuovo, così non resta doppio.
+     */
+    fun retryLastMessage() {
+        val current = _state.value
+        if (current.sending) return
+        val chat = current.activeConversation ?: return
+        val last = chat.messages.lastOrNull() ?: return
+        if (last.role != "user") return
+        val trimmed = current.conversations.map {
+            if (it.id == chat.id) it.copy(messages = it.messages.dropLast(1)) else it
+        }
+        persistConversations(trimmed, current.activeChatId)
+        _state.update { it.copy(conversations = trimmed) }
+        send(last.content)
+    }
+
     /** Riprova il primo messaggio senza rete. Gli altri restano in coda. */
     fun retryOutbox() {
         val current = _state.value

@@ -628,6 +628,16 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
         }
+        if (!state.sending && state.messages.lastOrNull()?.role == "user") {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = viewModel::retryLastMessage) {
+                    Text("Riprova l'ultimo messaggio")
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp),
             verticalAlignment = Alignment.Bottom,

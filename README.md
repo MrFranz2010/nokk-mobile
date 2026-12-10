@@ -10,8 +10,9 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   web app) e scelta del provider già configurato su NOKK. Il testo delle
   risposte si può selezionare e copiare; il menu ⋮ condivide l'intera chat o
   copia l'ultima risposta. Il microfono scrive al posto tuo (dettatura del
-  telefono, italiano). La scelta dei bot non sta più nella chat: i bot hanno
-  una sezione propria.
+  telefono, italiano). Se una risposta non arriva, il pulsante *Riprova
+  l'ultimo messaggio* la richiede di nuovo. La scelta dei bot non sta più
+  nella chat: i bot hanno una sezione propria.
 - **Bot** (*sezione separata*): elenco dei bot del server con ricerca, badge (avvio automatico,
   comandi, ricordi) e le stesse azioni del pannello web: usa, modifica,
   esegui adesso, duplica ed elimina. I modelli (`templates`) creano un bot
