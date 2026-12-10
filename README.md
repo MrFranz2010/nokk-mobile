@@ -20,7 +20,8 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   webhook; tutto viene salvato con `POST /api/bots` e compare anche sul
   computer. Ogni scheda mostra l'ultimo controllo e ha il pulsante di
   condivisione del bot come JSON (`ACTION_SEND`). Da Impostazioni puoi
-  aggiungere il browser Playwright ai bot (`POST /api/mcp`).
+  aggiungere il browser Playwright ai bot (`POST /api/mcp`). L'elenco resta
+  leggibile anche senza rete: l'app salva l'ultima copia scaricata.
 - **Pipeline**: avvio di una pipeline tra tre bot (idee → sviluppo →
   revisione → report), scelta dell'idea, avanzamento con indicatore a
   passi, lettura di sviluppo/revisione/report ed eliminazione. Lo stato si

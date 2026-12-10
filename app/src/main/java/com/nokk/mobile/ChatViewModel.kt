@@ -20,7 +20,9 @@ import com.nokk.mobile.data.PendingMessage
 import com.nokk.mobile.data.Providers
 import com.nokk.mobile.data.addPending
 import com.nokk.mobile.data.decodeOutbox
+import com.nokk.mobile.data.decodeBots
 import com.nokk.mobile.data.decodePlanner
+import com.nokk.mobile.data.encodeBots
 import com.nokk.mobile.data.encodePlanner
 import com.nokk.mobile.data.encodeEyeCard
 import com.nokk.mobile.data.eyeCard
@@ -165,6 +167,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             commitConversations(saved, active)
         }
         loadCachedPlanner()
+        loadCachedBots()
         if (prefs.loggedIn) {
             refreshBots()
             loadProviderSettings()
@@ -173,6 +176,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             syncChats()
         }
         checkForUpdates(manual = false)
+    }
+
+    /** Mostra subito i bot salvati, prima di chiedere al server. */
+    private fun loadCachedBots() {
+        if (_state.value.bots.isNotEmpty()) return
+        val cached = decodeBots(prefs.botsCache)
+        if (cached.isEmpty()) return
+        _state.update { it.copy(bots = cached) }
     }
 
     /** Mostra subito il piano salvato, prima di chiedere al server. */
@@ -821,6 +832,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val payload = client.botsPayload(base)
                 cacheBots(payload.bots)
+                prefs.botsCache = encodeBots(payload.bots)
                 _state.update { current ->
                     val selected = current.selectedBot?.let { bot ->
                         payload.bots.firstOrNull { it.id == bot.id }
@@ -1313,6 +1325,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val payload = client.botsPayload(base)
                 cacheBots(payload.bots)
+                prefs.botsCache = encodeBots(payload.bots)
                 _state.update {
                     current ->
                     current.copy(bots = payload.bots, botTemplates = payload.templates)

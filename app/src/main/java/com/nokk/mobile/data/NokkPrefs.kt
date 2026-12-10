@@ -139,6 +139,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putStringSet(KEY_REMINDERS, value).apply()
         }
 
+    /** Copia locale dei bot, per le letture senza rete. */
+    var botsCache: String
+        get() = prefs.getString(KEY_BOTS_CACHE, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_BOTS_CACHE, value).apply()
+        }
+
     /** Copia locale del piano, per le letture senza rete. */
     var plannerCache: String
         get() = prefs.getString(KEY_PLANNER_CACHE, "").orEmpty()
@@ -196,6 +203,7 @@ class NokkPrefs(context: Context) {
         const val KEY_EYE_CHECK = "eye_checked_at"
         const val KEY_EYE_SUMMARY = "eye_summary"
         const val KEY_PLANNER_CACHE = "planner_cache"
+        const val KEY_BOTS_CACHE = "bots_cache"
         const val KEY_REMINDERS = "reminder_keys"
         const val KEY_NOTIFY_JOBS = "notify_jobs"
 

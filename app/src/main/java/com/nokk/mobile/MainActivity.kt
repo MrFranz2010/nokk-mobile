@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
         viewModel.syncChats()
         // Cerca una versione nuova anche senza riavviare l'app.
         viewModel.checkForUpdates(manual = false)
+        // I messaggi scritti senza rete partono appena c'è connessione.
+        viewModel.retryOutbox()
     }
 
     override fun onNewIntent(intent: Intent) {
