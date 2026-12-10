@@ -11,7 +11,11 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
 - `app/src/main/java/com/nokk/mobile/` — activity, view model, schermate Compose.
 - `app/src/main/java/com/nokk/mobile/data/` — preferenze, client HTTP, sincronizzazione chat.
 - `app/src/main/java/com/nokk/mobile/widget/` — widget Glance.
-- `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`, `UpdateVersionTest`).
+- `app/src/main/java/com/nokk/mobile/notify/` — controllo periodico di
+  pipeline e bot con WorkManager e notifiche.
+- `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`,
+  `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
+  `JobSnapshotTest`, `SignatureCheckTest`, `UpdateScheduleTest`).
 - `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare
   nel repository: senza una firma stabile Android rifiuta l'aggiornamento.
 

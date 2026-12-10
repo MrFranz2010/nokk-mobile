@@ -4,6 +4,7 @@ import android.app.Application
 import com.nokk.mobile.data.AppUpdater
 import com.nokk.mobile.data.NokkClient
 import com.nokk.mobile.data.NokkPrefs
+import com.nokk.mobile.notify.scheduleJobWatch
 
 class NokkApplication : Application() {
     lateinit var prefs: NokkPrefs
@@ -18,5 +19,6 @@ class NokkApplication : Application() {
         prefs = NokkPrefs(this)
         client = NokkClient(prefs)
         updater = AppUpdater()
+        scheduleJobWatch(this)
     }
 }

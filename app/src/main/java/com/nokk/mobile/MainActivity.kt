@@ -1,7 +1,10 @@
 package com.nokk.mobile
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,6 +15,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nokk.mobile.ui.NokkApp
@@ -24,6 +28,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleIntent(intent)
+        askNotificationPermission()
         setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
@@ -39,6 +44,18 @@ class MainActivity : ComponentActivity() {
             NokkTheme(choice = state.theme) {
                 NokkApp(viewModel)
             }
+        }
+    }
+
+    /** Da Android 13 gli avvisi servono un permesso esplicito. */
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 41)
         }
     }
 
@@ -81,6 +98,10 @@ class MainActivity : ComponentActivity() {
                     "pipeline", "pipelines" -> {
                         viewModel.setTab(ChatViewModel.TAB_BOTS)
                         viewModel.setBotSection(1)
+                    }
+                    "eye", "occhio" -> {
+                        viewModel.setTab(ChatViewModel.TAB_EYE)
+                        viewModel.refreshEye()
                     }
                     "planner", "plan" -> viewModel.setTab(ChatViewModel.TAB_PLAN)
                     "chat" -> {

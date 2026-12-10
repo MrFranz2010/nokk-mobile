@@ -118,6 +118,34 @@ class NokkPrefs(context: Context) {
             prefs.edit().putString(KEY_UPDATE_SKIPPED, value).apply()
         }
 
+    /** Messaggi scritti senza rete, in attesa di partire. */
+    var outbox: String
+        get() = prefs.getString(KEY_OUTBOX, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_OUTBOX, value).apply()
+        }
+
+    /** Ultima fotografia di pipeline e bot: serve a capire cosa è cambiato. */
+    var jobSnapshot: String
+        get() = prefs.getString(KEY_JOB_SNAPSHOT, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_JOB_SNAPSHOT, value).apply()
+        }
+
+    /** Ultimo controllo della schermata Occhio, in millisecondi. */
+    var lastEyeCheck: Long
+        get() = prefs.getLong(KEY_EYE_CHECK, 0L)
+        set(value) {
+            prefs.edit().putLong(KEY_EYE_CHECK, value).apply()
+        }
+
+    /** Avvisi per pipeline e bot. */
+    var notifyJobs: Boolean
+        get() = prefs.getBoolean(KEY_NOTIFY_JOBS, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_NOTIFY_JOBS, value).apply()
+        }
+
     val loggedIn: Boolean
         get() = !cookie.isNullOrBlank()
 
@@ -142,6 +170,10 @@ class NokkPrefs(context: Context) {
         const val KEY_ACTIVE_CONVERSATION = "active_conversation"
         const val KEY_SYNCED_CHATS = "synced_chats"
         const val KEY_PENDING_DELETES = "pending_chat_deletes"
+        const val KEY_OUTBOX = "outbox"
+        const val KEY_JOB_SNAPSHOT = "job_snapshot"
+        const val KEY_EYE_CHECK = "eye_checked_at"
+        const val KEY_NOTIFY_JOBS = "notify_jobs"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */
         const val DEFAULT_UPDATE_CHANNEL =

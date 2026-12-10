@@ -16,13 +16,20 @@ import com.nokk.mobile.data.mergeChats
 import com.nokk.mobile.data.messageExtra
 import com.nokk.mobile.data.Pipeline
 import com.nokk.mobile.data.PlannerItem
+import com.nokk.mobile.data.PendingMessage
 import com.nokk.mobile.data.Providers
+import com.nokk.mobile.data.addPending
+import com.nokk.mobile.data.decodeOutbox
+import com.nokk.mobile.data.encodeOutbox
+import com.nokk.mobile.data.removePending
 import com.nokk.mobile.data.SessionExpired
 import com.nokk.mobile.data.normaliseBaseUrl
 import com.nokk.mobile.data.providerFormProblem
 import com.nokk.mobile.ui.ThemeChoice
 import com.nokk.mobile.ui.archiveSignatureDigests
 import com.nokk.mobile.ui.installedSignatureDigests
+import com.nokk.mobile.notify.scheduleJobWatch
+import com.nokk.mobile.notify.stopJobWatch
 import com.nokk.mobile.widget.BotsWidget
 import com.nokk.mobile.widget.PipelineWidget
 import com.nokk.mobile.widget.QuickChatWidget
@@ -90,6 +97,12 @@ data class UiState(
     val plannerSaving: Boolean = false,
     val plannerError: String? = null,
     val plannerNotice: String? = null,
+    val outboxCount: Int = 0,
+    val outboxNotice: String? = null,
+    val eyeLoading: Boolean = false,
+    val eyeCheckedAt: Long = 0L,
+    val eyeError: String? = null,
+    val notifyJobs: Boolean = true,
 ) {
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeChatId }
@@ -125,7 +138,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
-        _state.update { it.copy(updateChannel = prefs.updateChannel) }
+        _state.update {
+            it.copy(
+                updateChannel = prefs.updateChannel,
+                outboxCount = decodeOutbox(prefs.outbox).size,
+                eyeCheckedAt = prefs.lastEyeCheck,
+                notifyJobs = prefs.notifyJobs,
+            )
+        }
         val saved = _state.value.conversations
         if (saved.isEmpty()) {
             val first = newConversation()
@@ -363,9 +383,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setTab(tab: Int) {
         _state.update { it.copy(tab = tab) }
         when (tab) {
-            TAB_CHAT -> syncChats()
+            TAB_CHAT -> {
+                syncChats()
+                retryOutbox()
+            }
             TAB_PLAN -> refreshPlanner()
             TAB_BOTS -> refreshBots()
+            TAB_EYE -> refreshEye()
             TAB_SETTINGS -> {
                 loadProviderSettings()
                 refreshSession()
@@ -1113,6 +1137,22 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (expired: SessionExpired) {
                 expireSession()
+            } catch (offline: java.io.IOException) {
+                // Nessuna rete: il messaggio resta in coda e parte da solo.
+                val pending = addPending(
+                    decodeOutbox(prefs.outbox),
+                    PendingMessage(chatId, message, System.currentTimeMillis()),
+                )
+                prefs.outbox = encodeOutbox(pending)
+                _state.update {
+                    it.copy(
+                        sending = false,
+                        streaming = "",
+                        error = null,
+                        outboxCount = pending.size,
+                        outboxNotice = "Sei offline: il messaggio partirà appena torna la rete.",
+                    )
+                }
             } catch (error: Exception) {
                 _state.update {
                     it.copy(
@@ -1122,6 +1162,157 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
+        }
+    }
+
+    /** Riprova il primo messaggio senza rete. Gli altri restano in coda. */
+    fun retryOutbox() {
+        val current = _state.value
+        if (!current.loggedIn || current.sending) return
+        val items = decodeOutbox(prefs.outbox)
+        val first = items.firstOrNull() ?: run {
+            if (current.outboxCount != 0) _state.update { it.copy(outboxCount = 0) }
+            return
+        }
+        val chat = current.conversations.firstOrNull { it.id == first.chatId }
+        if (chat == null) {
+            val rest = removePending(items, first)
+            prefs.outbox = encodeOutbox(rest)
+            _state.update { it.copy(outboxCount = rest.size) }
+            retryOutbox()
+            return
+        }
+        val base = prefs.baseUrl.ifBlank { current.baseUrl }
+        viewModelScope.launch {
+            try {
+                val outcome = client.chat(base, chat.messages, botId = null) { partial ->
+                    _state.update { it.copy(streaming = partial) }
+                }
+                val rest = removePending(items, first)
+                prefs.outbox = encodeOutbox(rest)
+                if (outcome.error != null) {
+                    _state.update {
+                        it.copy(streaming = "", outboxCount = rest.size, outboxNotice = outcome.error)
+                    }
+                    return@launch
+                }
+                val reply = outcome.reply.ifBlank { "Nessuna risposta." }
+                val updated = _state.value.conversations.map { conversation ->
+                    if (conversation.id == chat.id) {
+                        conversation.copy(
+                            messages = conversation.messages + ChatMessage("assistant", reply),
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    } else {
+                        conversation
+                    }
+                }
+                persistConversations(updated, _state.value.activeChatId)
+                _state.update {
+                    it.copy(
+                        conversations = updated,
+                        streaming = "",
+                        outboxCount = rest.size,
+                        outboxNotice = "Messaggio in attesa inviato.",
+                    )
+                }
+                prefs.lastReply = reply
+                pushChat(chat.id)
+                refreshWidgets()
+                if (rest.isNotEmpty()) retryOutbox()
+            } catch (expired: SessionExpired) {
+                expireSession()
+            } catch (_: Exception) {
+                // Ancora senza rete: resta in coda.
+            }
+        }
+    }
+
+    fun dismissOutboxNotice() {
+        _state.update { it.copy(outboxNotice = null) }
+    }
+
+    /** Porta un'attività o un evento nella chat, già scritto come domanda. */
+    fun askAboutItem(item: PlannerItem) {
+        val whenText = if (item.isEvent) item.startsAt else item.dueDate
+        val text = buildString {
+            append(if (item.isEvent) "Parlami di questo evento: " else "Aiutami con questa attività: ")
+            append(item.title)
+            if (whenText.isNotBlank()) append(" (").append(whenText).append(")")
+            if (item.description.isNotBlank()) append("\n").append(item.description)
+        }
+        _state.update { it.copy(draft = text, tab = TAB_CHAT, error = null) }
+    }
+
+    /** Accende o spegne gli avvisi di pipeline e bot. */
+    fun setNotifyJobs(on: Boolean) {
+        prefs.notifyJobs = on
+        if (on) scheduleJobWatch(application) else stopJobWatch(application)
+        _state.update { it.copy(notifyJobs = on) }
+    }
+
+    /** Carica in blocco i dati della schermata Occhio. */
+    fun refreshEye() {
+        val base = prefs.baseUrl.ifBlank { _state.value.baseUrl }
+        if (!_state.value.loggedIn || base.isBlank() || _state.value.eyeLoading) return
+        _state.update { it.copy(eyeLoading = true, eyeError = null) }
+        viewModelScope.launch {
+            var problems = 0
+            try {
+                val payload = client.planner(base)
+                _state.update {
+                    it.copy(plannerEvents = payload.events, plannerTasks = payload.tasks)
+                }
+            } catch (expired: SessionExpired) {
+                expireSession()
+                return@launch
+            } catch (_: Exception) {
+                problems++
+            }
+            try {
+                val payload = client.botsPayload(base)
+                cacheBots(payload.bots)
+                _state.update {
+                    current ->
+                    current.copy(bots = payload.bots, botTemplates = payload.templates)
+                }
+            } catch (expired: SessionExpired) {
+                expireSession()
+                return@launch
+            } catch (_: Exception) {
+                problems++
+            }
+            try {
+                val pipelines = client.pipelines(base)
+                cachePipeline(pipelines)
+                _state.update { it.copy(pipelines = pipelines) }
+            } catch (expired: SessionExpired) {
+                expireSession()
+                return@launch
+            } catch (_: Exception) {
+                problems++
+            }
+            try {
+                val info = client.session(base)
+                _state.update {
+                    it.copy(permissions = info.permissions, knownPermissions = info.knownPermissions)
+                }
+            } catch (expired: SessionExpired) {
+                expireSession()
+                return@launch
+            } catch (_: Exception) {
+                problems++
+            }
+            val now = System.currentTimeMillis()
+            prefs.lastEyeCheck = now
+            _state.update {
+                it.copy(
+                    eyeLoading = false,
+                    eyeCheckedAt = now,
+                    eyeError = if (problems > 0) "Alcuni dati non sono arrivati: riprova." else null,
+                )
+            }
+            refreshWidgets()
         }
     }
 
@@ -1239,7 +1430,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         const val TAB_CHAT = 0
         const val TAB_PLAN = 1
         const val TAB_BOTS = 2
-        const val TAB_SETTINGS = 3
+        const val TAB_EYE = 3
+        const val TAB_SETTINGS = 4
 
         /** Controllo automatico al massimo ogni sei ore. */
         private const val AUTO_CHECK_INTERVAL_MILLIS = 6L * 60 * 60 * 1000

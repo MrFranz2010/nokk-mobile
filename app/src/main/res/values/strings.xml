@@ -15,4 +15,6 @@
     <string name="shortcut_bots_long">Scegli il bot della conversazione</string>
     <string name="shortcut_pipeline_short">Pipeline</string>
     <string name="shortcut_pipeline_long">Idee, sviluppo e revisione tra bot</string>
+    <string name="shortcut_eye_short">Occhio</string>
+    <string name="shortcut_eye_long">Apri Occhio: tutto ciò che conta</string>
 </resources>

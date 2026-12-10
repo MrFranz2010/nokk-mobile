@@ -7,8 +7,10 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 ## Cosa fa
 
 - **Chat**: messaggi con risposta in streaming (interrogazione del job, come la
-  web app) e scelta del provider già configurato su NOKK.
-- **Bot**: elenco dei bot del server con ricerca, badge (avvio automatico,
+  web app) e scelta del provider già configurato su NOKK. Il testo delle
+  risposte si può selezionare e copiare. La scelta dei bot non sta più nella
+  chat: i bot hanno una sezione propria.
+- **Bot** (*sezione separata*): elenco dei bot del server con ricerca, badge (avvio automatico,
   comandi, ricordi) e le stesse azioni del pannello web: usa, modifica,
   esegui adesso, duplica ed elimina. I modelli (`templates`) creano un bot
   già impostato. Il modulo completo copre nome, icona, ruolo, strumenti,
@@ -21,9 +23,27 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   revisione → report), scelta dell'idea, avanzamento con indicatore a
   passi, lettura di sviluppo/revisione/report ed eliminazione. Lo stato si
   aggiorna ogni 6 secondi, come nel pannello web.
+- **Occhio**: una schermata di riepilogo con tutto ciò che richiede
+  attenzione: pipeline in corso, in attesa di scelta o in errore, bot che
+  hanno fallito l'ultima esecuzione, attività in ritardo o in scadenza oggi e
+  il prossimo evento. Ogni riga apre la sezione giusta; l'ultimo controllo è
+  scritto in fondo. Si aggiorna con l'icona in alto, all'ingresso nella
+  schermata e con `nokk://eye`.
 - **Piano personale**: sezione *Piano* con attività (scadenza, spunta,
   eliminazione) e calendario (eventi con data e ora), letti e salvati su
-  `/api/planner`: gli stessi del pannello web.
+  `/api/planner`: gli stessi del pannello web. L'icona 🤖 su una riga porta
+  l'attività nella chat, già scritta come domanda.
+- **Ricerca**: dalla chat (icona lente) si cerca in una volta sola fra titoli
+  e testi delle chat, attività del piano e bot; un risultato apre la sezione
+  corrispondente.
+- **Messaggi in attesa**: se scrivi senza rete il messaggio resta salvato sul
+  telefono e parte da solo al primo ritorno della connessione (o toccando la
+  barra "messaggi in attesa"). La coda tiene al massimo 20 messaggi.
+- **Avvisi di lavori e bot**: con WorkManager l'app controlla ogni 15 minuti
+  pipeline e bot e manda una notifica quando una pipeline finisce, si rompe o
+  chiede una scelta, o quando un bot va in errore. Un avviso non si ripete per
+  lo stesso evento. L'interruttore è in *Impostazioni*; su Android 13+ serve il
+  permesso notifiche, chiesto al primo avvio.
 - **Più chat**: ogni conversazione ha titolo e cronologia propria e resta
   salvata sul telefono; l'elenco si apre da *Chat → icona elenco*, con nuova
   chat ed eliminazione.
@@ -50,10 +70,10 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 - **Condivisione dal telefono**: *Condividi → NOKK* da qualsiasi app (testo e
   link) e *NOKK* nel menu del testo selezionato (`ACTION_PROCESS_TEXT`).
   Il testo arriva già scritto nella chat, non viene inviato da solo.
-- **Scorciatoie**: pressione prolungata sull'icona per *Nuova chat*, *Bot* e
-  *Pipeline*.
+- **Scorciatoie**: pressione prolungata sull'icona per *Nuova chat*, *Bot*,
+  *Pipeline* e *Occhio*.
 - **Deep link**: `nokk://chat?text=...`, `nokk://bots`, `nokk://bots?new=1`,
-  `nokk://pipeline`.
+  `nokk://pipeline`, `nokk://eye`.
 - **Sessione**: login con nome utente e password; sul telefono resta solo il
   cookie di sessione, mai la password.
 
@@ -159,18 +179,20 @@ o l'approvazione di un comando.
 - `app/src/main/java/com/nokk/mobile/ui/` — schermate Compose.
 - `app/src/main/java/com/nokk/mobile/widget/` — widget Glance (chat rapida,
   bot, pipeline).
+- `app/src/main/java/com/nokk/mobile/notify/` — controllo periodico di
+  pipeline e bot (`JobWatchWorker`) e notifiche.
 - `app/src/main/res/xml/` — scorciatoie, widget e politica di rete.
 
 ## Limiti noti
 
 - I comandi che richiedono approvazione si fermano: l'approvazione resta sul
   computer, l'app mostra il motivo. Non c'è ancora un pulsante di approvazione.
-- Le notifiche restano quelle Web Push della PWA: l'app nativa non ha un
-  servizio push proprio (servirebbe FCM con un progetto Firebase).
+- Gli avvisi nativi sono controlli periodici (ogni 15 minuti, minimo di
+  Android): non sono push istantanee. Per quello servirebbe FCM con un
+  progetto Firebase.
 - Il traffico in chiaro è consentito per l'uso in rete locale. Fuori casa usa
   HTTPS (per esempio tramite il deploy hosting).
 - Questo repository resta separato dal repository web di NOKK: usa solo le API
   esistenti, senza modifiche al server.
-- L'aggiornamento installa l'APK firmato con la chiave di debug: va bene per uso
-  personale. Per distribuire ad altri serve una chiave di release stabile,
-  altrimenti Android rifiuta l'installazione sopra la versione precedente.
+- L'APK è firmato con la chiave pubblica del repository: l'app controlla che
+  l'APK scaricato abbia la stessa firma prima di passarlo all'installer.

@@ -50,6 +50,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -65,6 +66,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -153,6 +155,13 @@ fun NokkApp(viewModel: ChatViewModel) {
                     )
                 }
                 NavigationBarItem(
+                    selected = state.tab == ChatViewModel.TAB_EYE,
+                    onClick = { viewModel.setTab(ChatViewModel.TAB_EYE) },
+                    icon = { Icon(Icons.Filled.Star, contentDescription = null) },
+                    label = { Text("Occhio") },
+                    colors = navColors(),
+                )
+                NavigationBarItem(
                     selected = state.tab == ChatViewModel.TAB_SETTINGS,
                     onClick = { viewModel.setTab(ChatViewModel.TAB_SETTINGS) },
                     icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
@@ -169,6 +178,7 @@ fun NokkApp(viewModel: ChatViewModel) {
                     ChatViewModel.TAB_CHAT -> ChatScreen(state, viewModel)
                     ChatViewModel.TAB_PLAN -> PlanScreen(state, viewModel)
                     ChatViewModel.TAB_BOTS -> BotsScreen(state, viewModel)
+                    ChatViewModel.TAB_EYE -> EyeScreen(state, viewModel)
                     else -> SettingsScreen(state, viewModel)
                 }
             }
@@ -426,42 +436,23 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
             },
         )
     }
+    var showSearch by remember { mutableStateOf(false) }
+    if (showSearch) {
+        SearchDialog(state, viewModel) { showSearch = false }
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(
             title = state.activeConversation?.title ?: "Chat",
-            subtitle = state.selectedBot?.let { "Stai parlando con ${it.name}" } ?: "Nessun bot selezionato",
+            subtitle = state.selectedBot?.let { "Con ${it.name}" } ?: "Chiedi, crea, pianifica",
         ) {
+            IconButton(onClick = { showSearch = true }) {
+                Icon(Icons.Filled.Search, contentDescription = "Cerca in NOKK")
+            }
             IconButton(onClick = { showChats = true }) {
                 Icon(Icons.Filled.List, contentDescription = "Le tue chat")
             }
             IconButton(onClick = viewModel::newChat) {
                 Icon(Icons.Filled.Add, contentDescription = "Nuova chat")
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Surface(
-                onClick = { if (state.can("bots")) viewModel.setTab(ChatViewModel.TAB_BOTS) },
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        state.selectedBot?.emoji ?: "🪄",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        state.selectedBot?.name ?: "Scegli un bot",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
             }
         }
         LazyColumn(
@@ -483,6 +474,27 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
                         ),
                     )
                 }
+            }
+        }
+        state.outboxNotice?.let { notice ->
+            NoticeCard(notice) { viewModel.dismissOutboxNotice() }
+        }
+        if (state.outboxCount > 0) {
+            Surface(
+                onClick = { viewModel.retryOutbox() },
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    if (state.outboxCount == 1) "1 messaggio in attesa · tocca per inviare"
+                    else "${state.outboxCount} messaggi in attesa · tocca per inviare",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                )
             }
         }
         state.error?.let { error ->
@@ -602,11 +614,13 @@ private fun MessageBubble(message: ChatMessage) {
             ),
             modifier = Modifier.widthIn(max = 320.dp),
         ) {
-            Text(
-                message.content,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            SelectionContainer {
+                Text(
+                    message.content,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
     }
 }
@@ -795,6 +809,13 @@ private fun PlanScreen(state: UiState, viewModel: ChatViewModel) {
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                        }
+                        IconButton(onClick = { viewModel.askAboutItem(entry) }) {
+                            Icon(
+                                Icons.Filled.Face,
+                                contentDescription = "Chiedi a NOKK di ${entry.title}",
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                         IconButton(onClick = { viewModel.deletePlannerItem(entry) }) {
                             Icon(
@@ -1954,6 +1975,41 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Face, contentDescription = null) },
+                title = "Avvisi di lavori e bot",
+                detail = "Un avviso quando una pipeline finisce o va in errore e quando un bot non riesce a lavorare. Controllo ogni 15 minuti, solo con la rete.",
+            ) {
+                Switch(
+                    checked = state.notifyJobs,
+                    onCheckedChange = viewModel::setNotifyJobs,
+                )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                title = "Stato del collegamento",
+                detail = buildString {
+                    append("Versione ${state.installedVersion}")
+                    append(" · ${state.username.ifBlank { "nessun utente" }}")
+                    append(" · ${if (state.loggedIn) state.baseUrl else "non collegato"}")
+                    if (state.outboxCount > 0) append(" · ${state.outboxCount} messaggi in attesa")
+                },
+            ) {
+                TextButton(
+                    onClick = {
+                        viewModel.refreshEye()
+                        viewModel.setTab(ChatViewModel.TAB_EYE)
+                    },
+                ) {
+                    Text("Apri Occhio")
+                }
             }
         }
 
