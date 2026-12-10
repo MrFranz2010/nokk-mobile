@@ -64,6 +64,7 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
@@ -393,6 +394,9 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
         if (bubbles > 0) listState.animateScrollToItem(bubbles - 1)
     }
     var showChats by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<Conversation?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var deletingChat by remember { mutableStateOf<Conversation?>(null) }
     val composer = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(state.focusComposer) {
@@ -442,7 +446,17 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                            IconButton(onClick = { viewModel.deleteChat(chat.id) }) {
+                            IconButton(onClick = {
+                                renameText = chat.title
+                                renaming = chat
+                            }) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = "Rinomina ${chat.title}",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            IconButton(onClick = { deletingChat = chat }) {
                                 Icon(
                                     Icons.Filled.Close,
                                     contentDescription = "Elimina ${chat.title}",
@@ -479,6 +493,46 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
     var showSearch by remember { mutableStateOf(false) }
     if (showSearch) {
         SearchDialog(state, viewModel) { showSearch = false }
+    }
+    renaming?.let { chat ->
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rinomina la chat") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    label = { Text("Titolo") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.renameChat(chat.id, renameText)
+                    renaming = null
+                }) { Text("Salva") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text("Annulla") }
+            },
+        )
+    }
+    deletingChat?.let { chat ->
+        AlertDialog(
+            onDismissRequest = { deletingChat = null },
+            title = { Text("Eliminare \"${chat.title}\"?") },
+            text = { Text("La chat sparisce anche dal computer e non si può recuperare.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteChat(chat.id)
+                    deletingChat = null
+                }) { Text("Elimina", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingChat = null }) { Text("Annulla") }
+            },
+        )
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(

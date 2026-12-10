@@ -279,6 +279,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(draft = "", streaming = "", error = null) }
     }
 
+    /** Cambia il titolo di una chat e lo salva anche sul server. */
+    fun renameChat(id: String, title: String) {
+        val clean = title.trim().take(120).ifBlank { "Nuova chat" }
+        val updated = _state.value.conversations.map { chat ->
+            if (chat.id == id) chat.copy(title = clean, updatedAt = System.currentTimeMillis())
+            else chat
+        }
+        persistConversations(updated, _state.value.activeChatId)
+        _state.update { it.copy(conversations = updated) }
+        pushChat(id)
+    }
+
     fun deleteChat(id: String) {
         val current = _state.value
         if (current.sending) return

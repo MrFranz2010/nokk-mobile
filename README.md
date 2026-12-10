@@ -51,7 +51,7 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   permesso notifiche, chiesto al primo avvio.
 - **Più chat**: ogni conversazione ha titolo e cronologia propria e resta
   salvata sul telefono; l'elenco si apre da *Chat → icona elenco*, con nuova
-  chat ed eliminazione.
+  chat, rinomina (salvata anche sul server) ed eliminazione con conferma.
 - **Widget**: cinque widget Glance. `NOKK · chat rapida` mostra l'ultima
   risposta con i pulsanti Apri chat / Bot; `NOKK · bot` elenca i primi bot
   con le scorciatoie Apri bot e Nuovo bot; `NOKK · pipeline` mostra topic e
