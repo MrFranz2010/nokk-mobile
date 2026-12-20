@@ -17,6 +17,9 @@ class NokkApplication : Application() {
     lateinit var skiStore: SkiStore
         private set
 
+    /** Domanda fatta a voce dalla sezione Sci: la chat la invia al server. */
+    var voiceAsk: ((String, (String?) -> Unit) -> Unit)? = null
+
     override fun onCreate() {
         super.onCreate()
         prefs = NokkPrefs(this)

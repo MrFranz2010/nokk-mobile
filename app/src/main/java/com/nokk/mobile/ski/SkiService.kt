@@ -28,6 +28,8 @@ import androidx.core.content.ContextCompat
 import com.nokk.mobile.MainActivity
 import com.nokk.mobile.NokkApplication
 import com.nokk.mobile.data.SkiStore
+import com.nokk.mobile.voice.VoiceSession
+import com.nokk.mobile.voice.VoiceState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,7 @@ data class SkiLiveState(
     val barometer: Boolean = false,
     val waitingForGps: Boolean = false,
     val error: String? = null,
+    val voiceState: VoiceState = VoiceState.OFF,
 )
 
 object SkiLive {
@@ -106,6 +109,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     private var barometricAltitude: Double? = null
     private var lastGpsAltitude: Double? = null
     private var barometerSamples = 0
+    private var voiceSession: VoiceSession? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -135,6 +139,11 @@ class SkiService : Service(), LocationListener, SensorEventListener {
                 stopRecording()
                 return START_NOT_STICKY
             }
+            ACTION_LISTEN -> {
+                if (receiving) voiceSession?.trigger()
+                else stopSelf()
+                return START_STICKY
+            }
             else -> startRecording()
         }
         return START_STICKY
@@ -154,10 +163,17 @@ class SkiService : Service(), LocationListener, SensorEventListener {
                 this,
                 NOTIFICATION_ID,
                 notification,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                } else {
-                    0
+                when {
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
+                        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                        if (hasPermission(Manifest.permission.RECORD_AUDIO)) {
+                            type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                        }
+                        type
+                    }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                    else -> 0
                 },
             )
         } catch (error: Exception) {
@@ -171,6 +187,32 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         startSensors()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
+        startVoice()
+    }
+
+    /** Avvia la voce in cuffia: parola "hey nokk" e comandi vocali. */
+    private fun startVoice() {
+        voiceSession?.stop()
+        val app = application as NokkApplication
+        val session = VoiceSession(
+            context = this,
+            prefs = app.prefs,
+            skiStore = app.skiStore,
+            onAsk = { question, callback ->
+                val handler = app.voiceAsk
+                if (handler != null) handler(question, callback) else callback(null)
+            },
+            onState = { state ->
+                SkiLive.update { it.copy(voiceState = state) }
+            },
+        )
+        voiceSession = session
+        session.start()
+    }
+
+    private fun stopVoice() {
+        runCatching { voiceSession?.stop() }
+        voiceSession = null
     }
 
     private fun startSensors() {
@@ -198,6 +240,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         }
         receiving = false
         handler.removeCallbacks(ticker)
+        stopVoice()
         runCatching { locationManager.removeUpdates(this) }
         runCatching { sensorManager.unregisterListener(this) }
         val live = SkiLive.state.value
@@ -236,6 +279,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         if (receiving) {
             // Il sistema chiude il servizio: salviamo quello che c'è.
             receiving = false
+            stopVoice()
             val live = SkiLive.state.value
             val stats = SkiCalc.analyze(live.points)
             val accepted = SkiCalc.filter(live.points)
@@ -313,17 +357,12 @@ class SkiService : Service(), LocationListener, SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
 
-    private fun hasLocationPermission(): Boolean {
-        val fine = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarse = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.ACCESS_COARSE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        return fine || coarse
-    }
+    private fun hasPermission(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasLocationPermission(): Boolean =
+        hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) ||
+            hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
 
     private fun createChannel() {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -355,6 +394,12 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             Intent(this, SkiService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val listen = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, SkiService::class.java).setAction(ACTION_LISTEN),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val stats = live.stats
         val text = if (live.waitingForGps && live.points.isEmpty()) {
             "Cerco il segnale GPS…"
@@ -372,6 +417,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
+            .addAction(0, "Ascolta", listen)
             .addAction(0, "Ferma", stop)
             .build()
     }
@@ -386,6 +432,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     companion object {
         const val ACTION_START = "com.nokk.mobile.ski.action.START"
         const val ACTION_STOP = "com.nokk.mobile.ski.action.STOP"
+        const val ACTION_LISTEN = "com.nokk.mobile.ski.action.LISTEN"
         const val EXTRA_OPEN_SCI = "open_sci"
         private const val CHANNEL_ID = "ski_recording"
         private const val NOTIFICATION_ID = 1901

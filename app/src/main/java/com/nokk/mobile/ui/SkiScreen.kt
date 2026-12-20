@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,9 @@ import com.nokk.mobile.ski.SkiLive
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ski.SkiStats
+import com.nokk.mobile.voice.VoiceState
+import com.nokk.mobile.voice.VoskModel
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -86,6 +90,18 @@ private fun hasBackgroundLocation(context: Context): Boolean {
         PackageManager.PERMISSION_GRANTED
 }
 
+private fun hasAudioPermission(context: Context): Boolean =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+private fun voiceStateLabel(state: VoiceState): String = when (state) {
+    VoiceState.OFF -> "Non in ascolto"
+    VoiceState.WAKE_LISTENING -> "In ascolto di «hey nokk»"
+    VoiceState.COMMAND_LISTENING -> "Ti ascolto… fai la domanda"
+    VoiceState.WAITING_REPLY -> "Sto pensando alla risposta…"
+    VoiceState.SPEAKING -> "Ti rispondo ad alta voce"
+}
+
 @Composable
 fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
     val context = LocalContext.current
@@ -93,6 +109,12 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
     var hasLocation by remember { mutableStateOf(hasFineLocation(context)) }
     var notifOk by remember { mutableStateOf(hasNotifications(context)) }
     var backgroundOk by remember { mutableStateOf(hasBackgroundLocation(context)) }
+    var audioOk by remember { mutableStateOf(hasAudioPermission(context)) }
+    var modelInstalled by remember { mutableStateOf(VoskModel.isInstalled(context)) }
+    var downloadingModel by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableStateOf(0) }
+    var downloadError by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var showRationale by remember { mutableStateOf(false) }
     var permissionMessage by remember { mutableStateOf<String?>(null) }
     var deleting by remember { mutableStateOf<SkiOuting?>(null) }
@@ -119,6 +141,7 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true ||
             hasFineLocation(context)
         hasLocation = granted
+        audioOk = hasAudioPermission(context)
         if (granted) {
             permissionMessage = null
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifications(context)) {
@@ -132,7 +155,10 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
         }
     }
 
-    LaunchedEffect(Unit) { viewModel.refreshSki() }
+    LaunchedEffect(Unit) {
+        viewModel.refreshSki()
+        modelInstalled = VoskModel.isInstalled(context)
+    }
     LaunchedEffect(live.recording) {
         if (wasRecording && !live.recording) viewModel.refreshSki()
         wasRecording = live.recording
@@ -146,8 +172,9 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                 Text(
                     "Per registrare l'uscita NOKK legge la posizione GPS e, se il telefono ce l'ha, la pressione " +
                         "del barometro per una quota più stabile. Con lo schermo spento la registrazione continua " +
-                        "con una notifica fissa. I dati restano sul telefono e vanno a NOKK solo come contesto " +
-                        "dei messaggi in chat. Puoi negare i permessi: il resto dell'app funziona lo stesso.",
+                        "con una notifica fissa. Il microfono serve per la voce in cuffia: dire «hey nokk» e fare " +
+                        "la domanda. I dati restano sul telefono e vanno a NOKK solo come contesto dei messaggi in chat. " +
+                        "Puoi negare i permessi: il resto dell'app funziona lo stesso.",
                 )
             },
             confirmButton = {
@@ -156,7 +183,11 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                     val needed = mutableListOf(
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.RECORD_AUDIO,
                     )
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        needed.add(Manifest.permission.BLUETOOTH_CONNECT)
+                    }
                     locationLauncher.launch(needed.toTypedArray())
                 }) { Text("Consenti") }
             },
@@ -223,13 +254,14 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
             }
         }
 
-        if (!hasLocation || !notifOk) {
+        if (!hasLocation || !notifOk || !audioOk) {
             SkiCard {
                 Text("Permessi", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     buildString {
                         append("Posizione: ").append(if (hasLocation) "concessa" else "negata")
                         append(" · Notifiche: ").append(if (notifOk) "concesse" else "negate")
+                        append(" · Microfono: ").append(if (audioOk) "concesso" else "negato")
                         append(" · Background: ").append(if (backgroundOk) "concesso" else "non concesso")
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -352,6 +384,85 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        SkiCard {
+            Text("Voce in cuffia", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            if (live.recording) {
+                Text(
+                    voiceStateLabel(live.voiceState),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            if (!state.voiceAssistant) {
+                Text(
+                    "Voce in cuffia spenta nelle Impostazioni: la parola «hey nokk» non è attiva. " +
+                        "Il pulsante Ascolta nella notifica dello Sci e il tasto play delle cuffie funzionano lo stesso.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (!audioOk) {
+                Text(
+                    "Manca il permesso microfono: la parola «hey nokk» e la domanda a voce non sono disponibili. " +
+                        "Premi Consenti permessi qui sopra.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (!modelInstalled) {
+                Text(
+                    "Scarica una volta il modello voce italiano (circa 50 MB) con la rete: dopo, la parola " +
+                        "«hey nokk» funziona senza rete, solo mentre la registrazione Sci è in corso.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = {
+                        if (downloadingModel) return@OutlinedButton
+                        downloadingModel = true
+                        downloadProgress = 0
+                        downloadError = false
+                        scope.launch {
+                            val ok = VoskModel.download(context) { percent ->
+                                if (percent >= 0) downloadProgress = percent else downloadError = true
+                            }
+                            downloadingModel = false
+                            modelInstalled = VoskModel.isInstalled(context) && ok
+                            if (!modelInstalled) downloadError = true
+                        }
+                    },
+                    enabled = !downloadingModel,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        when {
+                            downloadingModel -> "Download modello voce: $downloadProgress%"
+                            else -> "Scarica modello voce"
+                        },
+                    )
+                }
+                if (downloadError) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Download non riuscito: controlla la rete e riprova.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            } else {
+                Text(
+                    "Parola «hey nokk» pronta: funziona senza rete mentre registri. Di' «hey nokk» e fai la " +
+                        "domanda, oppure premi Ascolta nella notifica (o il tasto play/pausa delle cuffie). " +
+                        "La musica va in pausa e riparte dopo la risposta.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         Text(

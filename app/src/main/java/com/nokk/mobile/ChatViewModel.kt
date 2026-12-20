@@ -116,6 +116,7 @@ data class UiState(
     val plannerFromCache: Boolean = false,
     val skiOutings: List<SkiOuting> = emptyList(),
     val skiAttachContext: Boolean = true,
+    val voiceAssistant: Boolean = true,
 ) {
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeChatId }
@@ -160,8 +161,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 notifyJobs = prefs.notifyJobs,
                 skiAttachContext = prefs.skiAttachContext,
                 skiOutings = skiStore.load(),
+                voiceAssistant = prefs.voiceAssistant,
             )
         }
+        // La voce in cuffia della sezione Sci passa dalla chat per salvare e mostrare i messaggi.
+        application.voiceAsk = { question, callback -> askFromVoice(question, callback) }
         val saved = _state.value.conversations
         if (saved.isEmpty()) {
             val first = newConversation()
@@ -1347,6 +1351,95 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setSkiAttachContext(on: Boolean) {
         prefs.skiAttachContext = on
         _state.update { it.copy(skiAttachContext = on) }
+    }
+
+    /** Accende o spegne la voce in cuffia (parola "hey nokk" e risposta ad alta voce). */
+    fun setVoiceAssistant(on: Boolean) {
+        prefs.voiceAssistant = on
+        _state.update { it.copy(voiceAssistant = on) }
+    }
+
+    /**
+     * Domanda fatta a voce durante lo Sci: usa la stessa chat e lo stesso
+     * contesto sci, salva domanda e risposta nella conversazione aperta e
+     * restituisce la risposta alla voce in cuffia.
+     */
+    fun askFromVoice(question: String, callback: (String?) -> Unit) {
+        val message = question.trim()
+        val current = _state.value
+        if (message.isEmpty() || current.sending || !current.loggedIn) {
+            callback(null)
+            return
+        }
+        val chatId = current.activeChatId
+        val history = current.messages + ChatMessage("user", message)
+        val title = current.activeConversation?.let { conversation ->
+            if (conversation.messages.isEmpty()) {
+                message.lineSequence().first().take(40).ifBlank { "Nuova chat" }
+            } else {
+                conversation.title
+            }
+        } ?: "Nuova chat"
+        val withUser = current.conversations.map { conversation ->
+            if (conversation.id == chatId) {
+                conversation.copy(
+                    messages = history,
+                    title = title,
+                    updatedAt = System.currentTimeMillis(),
+                )
+            } else {
+                conversation
+            }
+        }
+        persistConversations(withUser, chatId)
+        _state.update {
+            it.copy(conversations = withUser, sending = true, streaming = "", error = null)
+        }
+        viewModelScope.launch {
+            try {
+                val outcome = client.chat(
+                    baseUrl = prefs.baseUrl,
+                    messages = outgoingMessages(history),
+                    botId = current.selectedBot?.id,
+                ) { partial ->
+                    _state.update { it.copy(streaming = partial) }
+                }
+                if (outcome.error != null) {
+                    _state.update { it.copy(sending = false, streaming = "", error = outcome.error) }
+                    callback(null)
+                    return@launch
+                }
+                val reply = outcome.reply.ifBlank { "Nessuna risposta." }
+                prefs.lastReply = reply
+                val updated = _state.value.conversations.map { conversation ->
+                    if (conversation.id == chatId) {
+                        conversation.copy(
+                            messages = conversation.messages + ChatMessage("assistant", reply),
+                            updatedAt = System.currentTimeMillis(),
+                        )
+                    } else {
+                        conversation
+                    }
+                }
+                persistConversations(updated, _state.value.activeChatId)
+                _state.update { it.copy(conversations = updated, sending = false, streaming = "") }
+                refreshWidgets()
+                pushChat(chatId)
+                callback(reply)
+            } catch (expired: SessionExpired) {
+                expireSession()
+                callback(null)
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(
+                        sending = false,
+                        streaming = "",
+                        error = error.message ?: "Richiesta non riuscita.",
+                    )
+                }
+                callback(null)
+            }
+        }
     }
 
     /** Accende o spegne gli avvisi di pipeline e bot. */

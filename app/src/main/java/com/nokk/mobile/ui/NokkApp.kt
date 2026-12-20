@@ -2162,6 +2162,19 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Voce in cuffia (hey nokk)",
+                detail = "Mentre registri lo Sci puoi dire «hey nokk» e fare una domanda: la musica va in pausa, NOKK risponde ad alta voce e poi la musica riparte. La parola funziona senza rete dopo aver scaricato il modello voce italiano dalla sezione Sci. Sempre disponibili anche il pulsante Ascolta nella notifica e il tasto play/pausa delle cuffie.",
+            ) {
+                Switch(
+                    checked = state.voiceAssistant,
+                    onCheckedChange = viewModel::setVoiceAssistant,
+                )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Dati sci nella chat",
                 detail = "Aggiunge a ogni messaggio un riassunto delle uscite di oggi e dell'ultima uscita (km, velocità, dislivello). Senza uscite non si aggiunge nulla.",
             ) {

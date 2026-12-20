@@ -16,7 +16,9 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
 - `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`,
   `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
   `JobSnapshotTest`, `RemindersTest`, `PlannerCacheTest`, `SignatureCheckTest`,
-  `UpdateScheduleTest`, `SkiCalcTest`, `SkiStoreTest`).
+  `UpdateScheduleTest`, `SkiCalcTest`, `SkiStoreTest`, `VoiceAssistantTest`).
+- `app/src/main/java/com/nokk/mobile/voice/` — voce in cuffia: parola "hey nokk"
+  offline con Vosk, stato (`VoiceAssistant`), TTS e musica (`VoiceSession`).
 - `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci (`SkiCalc`)
   e servizio in primo piano (`SkiService`) con GPS e barometro.
 - `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare

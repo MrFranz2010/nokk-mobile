@@ -174,6 +174,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_NOTIFY_JOBS, value).apply()
         }
 
+    /** Voce in cuffia durante lo Sci: parola "hey nokk" e risposta ad alta voce. */
+    var voiceAssistant: Boolean
+        get() = prefs.getBoolean(KEY_VOICE_ASSISTANT, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_VOICE_ASSISTANT, value).apply()
+        }
+
     /** Allega i dati sci di oggi e dell'ultima uscita ai messaggi della chat. */
     var skiAttachContext: Boolean
         get() = prefs.getBoolean(KEY_SKI_CHAT_CONTEXT, true)
@@ -214,6 +221,7 @@ class NokkPrefs(context: Context) {
         const val KEY_REMINDERS = "reminder_keys"
         const val KEY_NOTIFY_JOBS = "notify_jobs"
         const val KEY_SKI_CHAT_CONTEXT = "ski_chat_context"
+        const val KEY_VOICE_ASSISTANT = "voice_assistant"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */
         const val DEFAULT_UPDATE_CHANNEL =

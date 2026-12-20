@@ -28,6 +28,7 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   passi, lettura di sviluppo/revisione/report ed eliminazione. Lo stato si
   aggiorna ogni 6 secondi, come nel pannello web.
 - **Sci**: sezione per registrare l'uscita con il pulsante grande *Avvia* / *Ferma*. Durante la registrazione un servizio in primo piano con notifica fissa continua anche a schermo spento e legge la posizione GPS (distanza, velocità attuale e massima, quota, dislivello in discesa e in salita) e il barometro, se il telefono ce l'ha, per una quota più stabile. I calcoli scartano i punti GPS imprecisi o troppo vicini, contano km totali, tempo in movimento, velocità media e massima, dislivello in discesa, discese stimate e salvano la traccia. Lo storico resta sul telefono (data, km, dislivello, durata, traccia semplice da vedere, eliminazione con conferma).
+- **Voce in cuffia (hey nokk)**: solo mentre la registrazione Sci è in corso puoi dire «hey nokk», fare una domanda e sentire la risposta ad alta voce nelle cuffie. La parola di attivazione usa Vosk con il modello italiano piccolo (circa 50 MB), scaricato una volta dalla sezione Sci: dopo il download funziona **senza rete**. L'ascolto è attivo solo durante lo Sci, così non consuma batteria sempre; l'interruttore è in *Impostazioni → Voce in cuffia (hey nokk)*. La domanda viene riconosciuta con il riconoscimento vocale di Android. Alternativa sempre disponibile: il pulsante *Ascolta* nella notifica fissa e una pressione del tasto play/pausa delle cuffie avviano l'ascolto come se avessi detto «hey nokk». Quando parte l'ascolto la musica va in pausa (tasto multimedia; se l'app musicale non si ferma, il volume viene abbassato solo per la risposta con il focus audio temporaneo) e riparte da sola dopo la risposta; senza musica non succede nulla. La risposta usa la sintesi vocale italiana di Android sul volume dei media; se è lunga legge l'inizio e un riassunto breve dei dati sci di oggi, mentre il testo intero resta nella chat. Durante la risposta la parola di attivazione è spenta. Per la domanda l'audio prova a usare il microfono delle cuffie Bluetooth (SCO) e poi torna normale.
 - **Dati sci nella chat**: con l'interruttore *Impostazioni → Dati sci nella chat* attivo, ogni messaggio inviato a NOKK porta in coda un riassunto compatto dei dati sci di oggi e dell'ultima uscita (per esempio «Dati sci di oggi: 12,4 km, dislivello in discesa 1850 m, ...»); il testo mostrato nella chat non cambia, il server resta quello di sempre. Senza uscite non si aggiunge nulla.
 - **Occhio**: una schermata di riepilogo con tutto ciò che richiede
   attenzione: pipeline in corso, in attesa di scelta o in errore, bot che
@@ -67,8 +68,9 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 - **Permessi**: all'avvio l'app legge `/api/session` e mostra solo le sezioni
   consentite (chat, piano, bot); un server che non conosce un permesso resta
   compatibile e non nasconde nulla. Per lo Sci l'app chiede posizione precisa,
-  posizione in background se serve, notifiche e servizio in primo piano con una
-  spiegazione in italiano; se l'utente nega, il resto dell'app funziona.
+  posizione in background se serve, notifiche, microfono, Bluetooth e servizio
+  in primo piano con una spiegazione in italiano; se l'utente nega, il resto
+  dell'app funziona (senza microfono resta la chat, senza voce in cuffia).
 - **Connessione AI**: da *Impostazioni → Connessione AI* cambi provider e
   modello, l'indirizzo API (endpoint compatibili OpenAI e Ollama) e la chiave,
   come dal pannello web. Il pulsante *Verifica* controlla chiave e indirizzo e
@@ -198,6 +200,10 @@ o l'approvazione di un comando.
   (`SkiCalc`) e servizio in primo piano (`SkiService`) con GPS e barometro.
 - `app/src/main/java/com/nokk/mobile/data/SkiStore.kt` — storico uscite sci
   salvato sul telefono.
+- `app/src/main/java/com/nokk/mobile/voice/` — voce in cuffia: macchina a stati
+  (`VoiceAssistant`), parola «hey nokk» offline con Vosk (`WakeWordEngine`,
+  `VoskModel`), sessione Android con TTS, pausa/ripresa musica e audio
+  Bluetooth (`VoiceSession`).
 - `app/src/main/res/xml/` — scorciatoie, widget e politica di rete.
 
 ## Limiti noti

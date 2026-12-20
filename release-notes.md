@@ -1,11 +1,11 @@
-NOKK Mobile 1.10
+NOKK Mobile 1.11
 
-- Nuova sezione Sci: pulsante grande Avvia e Ferma. Con lo schermo spento la registrazione continua con un servizio in primo piano e una notifica fissa.
-- Lettura della posizione GPS (distanza, velocità attuale e massima, quota, dislivello in discesa e in salita) e del barometro, se il telefono ce l'ha, per una quota più stabile.
-- Calcoli: filtro dei punti GPS imprecisi o troppo vicini, chilometri totali, tempo in movimento, velocità media e massima, dislivello in discesa, discese stimate e traccia salvata.
-- Storico delle uscite sul telefono: data, km, dislivello, durata, traccia semplice da vedere ed eliminazione con conferma.
-- Collegamento con la chat: ogni messaggio a NOKK porta con sé un riassunto compatto dei dati sci di oggi e dell'ultima uscita (per esempio "Dati sci di oggi: 12,4 km, ..."). Senza uscite non si aggiunge nulla. Si accende o si spegne da Impostazioni → Dati sci nella chat.
-- Permessi chiesti con spiegazione in italiano: posizione precisa, posizione in background, notifiche e servizio in primo piano. Se neghi i permessi il resto dell'app continua a funzionare.
-- Nuovo collegamento nokk://ski per aprire direttamente la sezione Sci.
+- Voce in cuffia mentre registri lo Sci: di' «hey nokk», fai la domanda e NOKK risponde ad alta voce nelle cuffie. La musica va in pausa da sola e riparte dopo la risposta, anche con lo schermo spento e il telefono in tasca.
+- Parola «hey nokk» offline con Vosk e modello italiano piccolo (circa 50 MB): si scarica una volta dalla sezione Sci, poi funziona senza rete. L'ascolto è attivo solo durante la registrazione Sci. Interruttore in Impostazioni → Voce in cuffia (hey nokk).
+- Alternativa sempre pronta: il pulsante Ascolta nella notifica fissa dello Sci e una pressione del tasto play/pausa delle cuffie avviano l'ascolto come se avessi detto «hey nokk».
+- Musica: pausa e ripresa con i tasti multimedia; se l'app musicale non si ferma, il volume viene abbassato solo per la durata della risposta con il focus audio temporaneo. Se non suona musica non succede nulla.
+- Risposta con la sintesi vocale italiana di Android, con il volume dei media. Se la risposta è lunga, NOKK legge l'inizio e un riassunto breve dei dati sci di oggi; il testo completo resta nella chat. Durante la risposta la parola di attivazione è spenta.
+- Microfono delle cuffie Bluetooth: durante la domanda l'audio usa il microfono delle cuffie (SCO) quando è disponibile, poi torna all'audio normale.
+- Nuovi permessi chiesti con spiegazione: microfono e Bluetooth. Se li neghi, registrazione e chat continuano a funzionare; la voce in cuffia resta spenta.
 
-Installa sopra la versione precedente: chat, bot e sessione restano.
+Installa sopra la versione precedente: chat, bot, uscite sci e sessione restano.
