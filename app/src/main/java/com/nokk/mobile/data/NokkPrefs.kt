@@ -174,6 +174,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_NOTIFY_JOBS, value).apply()
         }
 
+    /** Allega i dati sci di oggi e dell'ultima uscita ai messaggi della chat. */
+    var skiAttachContext: Boolean
+        get() = prefs.getBoolean(KEY_SKI_CHAT_CONTEXT, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SKI_CHAT_CONTEXT, value).apply()
+        }
+
     val loggedIn: Boolean
         get() = !cookie.isNullOrBlank()
 
@@ -206,6 +213,7 @@ class NokkPrefs(context: Context) {
         const val KEY_BOTS_CACHE = "bots_cache"
         const val KEY_REMINDERS = "reminder_keys"
         const val KEY_NOTIFY_JOBS = "notify_jobs"
+        const val KEY_SKI_CHAT_CONTEXT = "ski_chat_context"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */
         const val DEFAULT_UPDATE_CHANNEL =

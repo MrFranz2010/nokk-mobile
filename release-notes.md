@@ -1,15 +1,11 @@
-NOKK Mobile 1.9
+NOKK Mobile 1.10
 
-- Occhio: una scheda nuova con il riepilogo di pipeline, bot e piano. Si aggiorna in blocco e mostra le attività di oggi, da spuntare con un tocco.
-- Widget Occhio sulla schermata iniziale, con lo stato del server.
-- Ricerca globale dalla chat: trova chat, messaggi, bot e attività in una volta.
-- I bot non sono più nella chat. Si aprono dalla loro sezione o con il collegamento nokk://bots.
-- Messaggi in attesa: se manca la rete il messaggio resta in coda e parte da solo al ritorno della connessione.
-- Avvisi dei lavori: ogni 15 minuti un controllo, con notifica quando un lavoro finisce o cambia stato. Si accende e si spegne da Impostazioni.
-- Piano e bot leggibili senza rete, con l'ultima copia salvata sul telefono.
-- Dettatura vocale, condivisione della chat e copia dell'ultima risposta.
-- Rinomina delle chat e conferma prima di eliminare.
-- Riprova l'ultimo messaggio quando la risposta non arriva.
-- Scorciatoia nokk://eye per aprire Occhio da un collegamento.
+- Nuova sezione Sci: pulsante grande Avvia e Ferma. Con lo schermo spento la registrazione continua con un servizio in primo piano e una notifica fissa.
+- Lettura della posizione GPS (distanza, velocità attuale e massima, quota, dislivello in discesa e in salita) e del barometro, se il telefono ce l'ha, per una quota più stabile.
+- Calcoli: filtro dei punti GPS imprecisi o troppo vicini, chilometri totali, tempo in movimento, velocità media e massima, dislivello in discesa, discese stimate e traccia salvata.
+- Storico delle uscite sul telefono: data, km, dislivello, durata, traccia semplice da vedere ed eliminazione con conferma.
+- Collegamento con la chat: ogni messaggio a NOKK porta con sé un riassunto compatto dei dati sci di oggi e dell'ultima uscita (per esempio "Dati sci di oggi: 12,4 km, ..."). Senza uscite non si aggiunge nulla. Si accende o si spegne da Impostazioni → Dati sci nella chat.
+- Permessi chiesti con spiegazione in italiano: posizione precisa, posizione in background, notifiche e servizio in primo piano. Se neghi i permessi il resto dell'app continua a funzionare.
+- Nuovo collegamento nokk://ski per aprire direttamente la sezione Sci.
 
 Installa sopra la versione precedente: chat, bot e sessione restano.

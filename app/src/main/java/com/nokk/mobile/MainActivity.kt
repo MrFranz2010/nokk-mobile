@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ui.NokkApp
 import com.nokk.mobile.ui.NokkTheme
 
@@ -77,6 +78,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+        if (intent.getBooleanExtra(SkiService.EXTRA_OPEN_SCI, false)) {
+            intent.removeExtra(SkiService.EXTRA_OPEN_SCI)
+            viewModel.setTab(ChatViewModel.TAB_SCI)
+            return
+        }
         when (intent.action) {
             Intent.ACTION_SEND -> {
                 val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
@@ -106,6 +112,7 @@ class MainActivity : ComponentActivity() {
                         viewModel.refreshEye()
                     }
                     "planner", "plan" -> viewModel.setTab(ChatViewModel.TAB_PLAN)
+                    "ski", "sci" -> viewModel.setTab(ChatViewModel.TAB_SCI)
                     "chat" -> {
                         viewModel.setTab(ChatViewModel.TAB_CHAT)
                         val text = uri.getQueryParameter("text").orEmpty()

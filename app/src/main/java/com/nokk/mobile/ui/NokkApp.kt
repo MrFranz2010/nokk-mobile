@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -176,6 +177,13 @@ fun NokkApp(viewModel: ChatViewModel) {
                     )
                 }
                 NavigationBarItem(
+                    selected = state.tab == ChatViewModel.TAB_SCI,
+                    onClick = { viewModel.setTab(ChatViewModel.TAB_SCI) },
+                    icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                    label = { Text("Sci") },
+                    colors = navColors(),
+                )
+                NavigationBarItem(
                     selected = state.tab == ChatViewModel.TAB_EYE,
                     onClick = { viewModel.setTab(ChatViewModel.TAB_EYE) },
                     icon = {
@@ -208,6 +216,7 @@ fun NokkApp(viewModel: ChatViewModel) {
                     ChatViewModel.TAB_PLAN -> PlanScreen(state, viewModel)
                     ChatViewModel.TAB_BOTS -> BotsScreen(state, viewModel)
                     ChatViewModel.TAB_EYE -> EyeScreen(state, viewModel)
+                    ChatViewModel.TAB_SCI -> SkiScreen(state, viewModel)
                     else -> SettingsScreen(state, viewModel)
                 }
             }
@@ -2147,6 +2156,19 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Dati sci nella chat",
+                detail = "Aggiunge a ogni messaggio un riassunto delle uscite di oggi e dell'ultima uscita (km, velocità, dislivello). Senza uscite non si aggiunge nulla.",
+            ) {
+                Switch(
+                    checked = state.skiAttachContext,
+                    onCheckedChange = viewModel::setSkiAttachContext,
+                )
             }
         }
 

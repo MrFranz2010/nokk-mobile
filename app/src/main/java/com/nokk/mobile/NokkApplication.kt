@@ -4,6 +4,7 @@ import android.app.Application
 import com.nokk.mobile.data.AppUpdater
 import com.nokk.mobile.data.NokkClient
 import com.nokk.mobile.data.NokkPrefs
+import com.nokk.mobile.data.SkiStore
 import com.nokk.mobile.notify.scheduleJobWatch
 
 class NokkApplication : Application() {
@@ -13,12 +14,15 @@ class NokkApplication : Application() {
         private set
     lateinit var updater: AppUpdater
         private set
+    lateinit var skiStore: SkiStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
         prefs = NokkPrefs(this)
         client = NokkClient(prefs)
         updater = AppUpdater()
+        skiStore = SkiStore(this)
         scheduleJobWatch(this)
     }
 }

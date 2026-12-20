@@ -6,6 +6,12 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Avvisi quando una pipeline finisce o un bot va in errore. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Sci: posizione per la traccia e servizio in primo piano anche a schermo spento. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
     <application
         android:name=".NokkApplication"
@@ -49,12 +55,20 @@
                 <data android:scheme="nokk" android:host="bots" />
                 <data android:scheme="nokk" android:host="pipeline" />
                 <data android:scheme="nokk" android:host="eye" />
+                <data android:scheme="nokk" android:host="ski" />
             </intent-filter>
 
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Registrazione dell'uscita sci con notifica fissa, anche a schermo spento. -->
+        <service
+            android:name=".ski.SkiService"
+            android:exported="false"
+            android:foregroundServiceType="location"
+            android:label="Registrazione sci" />
 
         <!-- L'APK scaricato in cache viene passato al programma di installazione. -->
         <provider

@@ -27,6 +27,8 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   revisione → report), scelta dell'idea, avanzamento con indicatore a
   passi, lettura di sviluppo/revisione/report ed eliminazione. Lo stato si
   aggiorna ogni 6 secondi, come nel pannello web.
+- **Sci**: sezione per registrare l'uscita con il pulsante grande *Avvia* / *Ferma*. Durante la registrazione un servizio in primo piano con notifica fissa continua anche a schermo spento e legge la posizione GPS (distanza, velocità attuale e massima, quota, dislivello in discesa e in salita) e il barometro, se il telefono ce l'ha, per una quota più stabile. I calcoli scartano i punti GPS imprecisi o troppo vicini, contano km totali, tempo in movimento, velocità media e massima, dislivello in discesa, discese stimate e salvano la traccia. Lo storico resta sul telefono (data, km, dislivello, durata, traccia semplice da vedere, eliminazione con conferma).
+- **Dati sci nella chat**: con l'interruttore *Impostazioni → Dati sci nella chat* attivo, ogni messaggio inviato a NOKK porta in coda un riassunto compatto dei dati sci di oggi e dell'ultima uscita (per esempio «Dati sci di oggi: 12,4 km, dislivello in discesa 1850 m, ...»); il testo mostrato nella chat non cambia, il server resta quello di sempre. Senza uscite non si aggiunge nulla.
 - **Occhio**: una schermata di riepilogo con tutto ciò che richiede
   attenzione: pipeline in corso, in attesa di scelta o in errore, bot che
   hanno fallito l'ultima esecuzione, attività in ritardo o in scadenza oggi e
@@ -64,7 +66,9 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   aggiornano quando l'app cambia i dati.
 - **Permessi**: all'avvio l'app legge `/api/session` e mostra solo le sezioni
   consentite (chat, piano, bot); un server che non conosce un permesso resta
-  compatibile e non nasconde nulla.
+  compatibile e non nasconde nulla. Per lo Sci l'app chiede posizione precisa,
+  posizione in background se serve, notifiche e servizio in primo piano con una
+  spiegazione in italiano; se l'utente nega, il resto dell'app funziona.
 - **Connessione AI**: da *Impostazioni → Connessione AI* cambi provider e
   modello, l'indirizzo API (endpoint compatibili OpenAI e Ollama) e la chiave,
   come dal pannello web. Il pulsante *Verifica* controlla chiave e indirizzo e
@@ -82,7 +86,7 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
 - **Scorciatoie**: pressione prolungata sull'icona per *Nuova chat*, *Bot*,
   *Pipeline* e *Occhio*.
 - **Deep link**: `nokk://chat?text=...`, `nokk://bots`, `nokk://bots?new=1`,
-  `nokk://pipeline`, `nokk://eye`.
+  `nokk://pipeline`, `nokk://eye`, `nokk://ski`.
 - **Sessione**: login con nome utente e password; sul telefono resta solo il
   cookie di sessione, mai la password.
 
@@ -190,6 +194,10 @@ o l'approvazione di un comando.
   bot, pipeline, occhio).
 - `app/src/main/java/com/nokk/mobile/notify/` — controllo periodico di
   pipeline e bot (`JobWatchWorker`) e notifiche.
+- `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci
+  (`SkiCalc`) e servizio in primo piano (`SkiService`) con GPS e barometro.
+- `app/src/main/java/com/nokk/mobile/data/SkiStore.kt` — storico uscite sci
+  salvato sul telefono.
 - `app/src/main/res/xml/` — scorciatoie, widget e politica di rete.
 
 ## Limiti noti

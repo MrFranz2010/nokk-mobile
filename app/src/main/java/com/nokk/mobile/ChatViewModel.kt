@@ -35,6 +35,8 @@ import com.nokk.mobile.data.providerFormProblem
 import com.nokk.mobile.ui.ThemeChoice
 import com.nokk.mobile.ui.archiveSignatureDigests
 import com.nokk.mobile.ui.installedSignatureDigests
+import com.nokk.mobile.ski.SkiOuting
+import com.nokk.mobile.ski.skiChatContext
 import com.nokk.mobile.notify.scheduleJobWatch
 import com.nokk.mobile.notify.stopJobWatch
 import com.nokk.mobile.widget.BotsWidget
@@ -112,6 +114,8 @@ data class UiState(
     val eyeError: String? = null,
     val notifyJobs: Boolean = true,
     val plannerFromCache: Boolean = false,
+    val skiOutings: List<SkiOuting> = emptyList(),
+    val skiAttachContext: Boolean = true,
 ) {
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeChatId }
@@ -131,6 +135,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = application.prefs
     private val client = application.client
     private val updater = application.updater
+    private val skiStore = application.skiStore
 
     private val _state = MutableStateFlow(
         UiState(
@@ -153,6 +158,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 outboxCount = decodeOutbox(prefs.outbox).size,
                 eyeCheckedAt = prefs.lastEyeCheck,
                 notifyJobs = prefs.notifyJobs,
+                skiAttachContext = prefs.skiAttachContext,
+                skiOutings = skiStore.load(),
             )
         }
         val saved = _state.value.conversations
@@ -434,6 +441,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             TAB_PLAN -> refreshPlanner()
             TAB_BOTS -> refreshBots()
             TAB_EYE -> refreshEye()
+            TAB_SCI -> refreshSki()
             TAB_SETTINGS -> {
                 loadProviderSettings()
                 refreshSession()
@@ -1156,7 +1164,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val outcome = client.chat(
                     baseUrl = prefs.baseUrl,
-                    messages = history,
+                    messages = outgoingMessages(history),
                     botId = current.selectedBot?.id,
                 ) { partial ->
                     _state.update { it.copy(streaming = partial) }
@@ -1251,7 +1259,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val base = prefs.baseUrl.ifBlank { current.baseUrl }
         viewModelScope.launch {
             try {
-                val outcome = client.chat(base, chat.messages, botId = null) { partial ->
+                val outcome = client.chat(base, outgoingMessages(chat.messages), botId = null) { partial ->
                     _state.update { it.copy(streaming = partial) }
                 }
                 val rest = removePending(items, first)
@@ -1308,6 +1316,37 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             if (item.description.isNotBlank()) append("\n").append(item.description)
         }
         _state.update { it.copy(draft = text, tab = TAB_CHAT, error = null) }
+    }
+
+    /**
+     * Aggiunge in coda all'ultimo messaggio utente un riassunto compatto delle
+     * uscite sci (oggi e ultima uscita). Il testo mostrato nella chat resta
+     * quello scritto dall'utente: il contesto parte solo verso il server.
+     */
+    private fun outgoingMessages(history: List<ChatMessage>): List<ChatMessage> {
+        if (!prefs.skiAttachContext) return history
+        val last = history.lastOrNull() ?: return history
+        if (last.role != "user") return history
+        val context = skiChatContext(skiStore.load())
+        if (context.isBlank()) return history
+        val enriched = last.copy(content = last.content + "\n\n" + context)
+        return history.dropLast(1) + enriched
+    }
+
+    /** Ricarica lo storico delle uscite sci dal telefono. */
+    fun refreshSki() {
+        _state.update { it.copy(skiOutings = skiStore.load()) }
+    }
+
+    fun deleteSkiOuting(id: String) {
+        skiStore.delete(id)
+        _state.update { it.copy(skiOutings = skiStore.load()) }
+    }
+
+    /** Accende o spegne l'invio dei dati sci come contesto nella chat. */
+    fun setSkiAttachContext(on: Boolean) {
+        prefs.skiAttachContext = on
+        _state.update { it.copy(skiAttachContext = on) }
     }
 
     /** Accende o spegne gli avvisi di pipeline e bot. */
@@ -1517,6 +1556,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         const val TAB_BOTS = 2
         const val TAB_EYE = 3
         const val TAB_SETTINGS = 4
+        const val TAB_SCI = 5
 
         /** Controllo automatico al massimo ogni sei ore. */
         private const val AUTO_CHECK_INTERVAL_MILLIS = 6L * 60 * 60 * 1000

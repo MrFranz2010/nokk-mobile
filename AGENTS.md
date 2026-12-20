@@ -16,7 +16,9 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
 - `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`,
   `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
   `JobSnapshotTest`, `RemindersTest`, `PlannerCacheTest`, `SignatureCheckTest`,
-  `UpdateScheduleTest`).
+  `UpdateScheduleTest`, `SkiCalcTest`, `SkiStoreTest`).
+- `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci (`SkiCalc`)
+  e servizio in primo piano (`SkiService`) con GPS e barometro.
 - `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare
   nel repository: senza una firma stabile Android rifiuta l'aggiornamento.
 

@@ -1,0 +1,404 @@
+package com.nokk.mobile.ski
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import com.nokk.mobile.MainActivity
+import com.nokk.mobile.NokkApplication
+import com.nokk.mobile.data.SkiStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Stato live della registrazione, condiviso tra servizio e schermata Sci. */
+data class SkiLiveState(
+    val recording: Boolean = false,
+    val startedAt: Long = 0L,
+    val elapsedMs: Long = 0L,
+    val points: List<SkiPoint> = emptyList(),
+    val stats: SkiStats = SkiStats(),
+    val barometer: Boolean = false,
+    val waitingForGps: Boolean = false,
+    val error: String? = null,
+)
+
+object SkiLive {
+    private val _state = MutableStateFlow(SkiLiveState())
+    val state: StateFlow<SkiLiveState> = _state.asStateFlow()
+
+    fun begin(hasBarometer: Boolean) {
+        _state.value = SkiLiveState(
+            recording = false,
+            barometer = hasBarometer,
+            waitingForGps = true,
+        )
+    }
+
+    fun started(now: Long) {
+        _state.update { it.copy(recording = true, startedAt = now, elapsedMs = 0L, error = null) }
+    }
+
+    fun addPoint(point: SkiPoint) {
+        _state.update { current ->
+            val points = current.points + point
+            current.copy(
+                points = points,
+                stats = SkiCalc.analyze(points),
+                waitingForGps = false,
+            )
+        }
+    }
+
+    fun tick(now: Long) {
+        _state.update { current ->
+            if (!current.recording) current
+            else current.copy(elapsedMs = (now - current.startedAt).coerceAtLeast(0L))
+        }
+    }
+
+    fun finish() {
+        _state.update { SkiLiveState(barometer = it.barometer) }
+    }
+
+    fun fail(message: String) {
+        _state.update { SkiLiveState(error = message) }
+    }
+
+    internal fun update(transform: (SkiLiveState) -> SkiLiveState) {
+        _state.update(transform)
+    }
+}
+
+/**
+ * Servizio in primo piano che legge GPS e barometro anche con lo schermo
+ * spento. Alla chiusura salva l'uscita nello storico del telefono.
+ */
+class SkiService : Service(), LocationListener, SensorEventListener {
+    private lateinit var locationManager: LocationManager
+    private lateinit var sensorManager: SensorManager
+    private val handler = Handler(Looper.getMainLooper())
+    private var receiving = false
+    private var barometerSensor: Sensor? = null
+    private var barometerOffset: Double? = null
+    private var barometricAltitude: Double? = null
+    private var lastGpsAltitude: Double? = null
+    private var barometerSamples = 0
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (!receiving) return
+            SkiLive.tick(System.currentTimeMillis())
+            updateNotification()
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
+    private val store: SkiStore
+        get() = (application as NokkApplication).skiStore
+
+    override fun onCreate() {
+        super.onCreate()
+        locationManager = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        barometerSensor = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
+        createChannel()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopRecording()
+                return START_NOT_STICKY
+            }
+            else -> startRecording()
+        }
+        return START_STICKY
+    }
+
+    private fun startRecording() {
+        if (receiving) return
+        if (!hasLocationPermission()) {
+            SkiLive.fail("Permesso posizione mancante: lo Sci non può leggere il GPS.")
+            stopSelf()
+            return
+        }
+        SkiLive.begin(hasBarometer = barometerSensor != null)
+        val notification = buildNotification(SkiLive.state.value)
+        try {
+            ServiceCompat.startForeground(
+                this,
+                NOTIFICATION_ID,
+                notification,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                } else {
+                    0
+                },
+            )
+        } catch (error: Exception) {
+            SkiLive.fail("Il servizio di registrazione non è partito: ${error.message ?: "errore sconosciuto"}.")
+            stopSelf()
+            return
+        }
+        receiving = true
+        val now = System.currentTimeMillis()
+        SkiLive.started(now)
+        startSensors()
+        handler.removeCallbacks(ticker)
+        handler.post(ticker)
+    }
+
+    private fun startSensors() {
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        for (provider in providers) {
+            val enabled = runCatching { locationManager.isProviderEnabled(provider) }.getOrDefault(false)
+            if (!enabled) continue
+            runCatching {
+                locationManager.requestLocationUpdates(provider, 1000L, 0f, this, Looper.getMainLooper())
+            }
+        }
+        barometerSensor?.let { sensor ->
+            barometerSamples = 0
+            barometerOffset = null
+            runCatching {
+                sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+        }
+    }
+
+    private fun stopRecording() {
+        if (!receiving) {
+            stopSelf()
+            return
+        }
+        receiving = false
+        handler.removeCallbacks(ticker)
+        runCatching { locationManager.removeUpdates(this) }
+        runCatching { sensorManager.unregisterListener(this) }
+        val live = SkiLive.state.value
+        val points = live.points
+        if (points.size >= 2) {
+            val stats = SkiCalc.analyze(points)
+            val accepted = SkiCalc.filter(points)
+            if (accepted.size >= 2 && stats.distanceM > 0.0) {
+                val outing = SkiOuting(
+                    id = java.util.UUID.randomUUID().toString(),
+                    startedAt = live.startedAt,
+                    endedAt = System.currentTimeMillis(),
+                    distanceM = stats.distanceM,
+                    movingMs = stats.movingMs,
+                    totalMs = stats.totalMs,
+                    maxSpeedMps = stats.maxSpeedMps,
+                    avgSpeedMps = stats.avgSpeedMps,
+                    ascentM = stats.ascentM,
+                    descentM = stats.descentM,
+                    descents = stats.descents,
+                    barometerUsed = live.barometer && accepted.any { it.altitudeM != null },
+                    points = accepted,
+                )
+                store.save(outing)
+            }
+        }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        SkiLive.finish()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        runCatching { locationManager.removeUpdates(this) }
+        runCatching { sensorManager.unregisterListener(this) }
+        if (receiving) {
+            // Il sistema chiude il servizio: salviamo quello che c'è.
+            receiving = false
+            val live = SkiLive.state.value
+            val stats = SkiCalc.analyze(live.points)
+            val accepted = SkiCalc.filter(live.points)
+            if (accepted.size >= 2 && stats.distanceM > 0.0) {
+                store.save(
+                    SkiOuting(
+                        id = java.util.UUID.randomUUID().toString(),
+                        startedAt = live.startedAt,
+                        endedAt = System.currentTimeMillis(),
+                        distanceM = stats.distanceM,
+                        movingMs = stats.movingMs,
+                        totalMs = stats.totalMs,
+                        maxSpeedMps = stats.maxSpeedMps,
+                        avgSpeedMps = stats.avgSpeedMps,
+                        ascentM = stats.ascentM,
+                        descentM = stats.descentM,
+                        descents = stats.descents,
+                        barometerUsed = live.barometer,
+                        points = accepted,
+                    ),
+                )
+            }
+            SkiLive.finish()
+        }
+        super.onDestroy()
+    }
+
+    override fun onLocationChanged(location: Location) {
+        if (!receiving) return
+        val gpsAltitude = if (location.hasAltitude()) location.altitude else null
+        if (gpsAltitude != null) {
+            lastGpsAltitude = gpsAltitude
+            if (barometerOffset == null && barometricAltitude != null) {
+                barometerOffset = gpsAltitude - (barometricAltitude ?: gpsAltitude)
+            }
+        }
+        val altitude = barometricAltitude?.let { it + (barometerOffset ?: 0.0) } ?: gpsAltitude
+        val point = SkiPoint(
+            lat = location.latitude,
+            lon = location.longitude,
+            altitudeM = altitude,
+            gpsAltitudeM = gpsAltitude,
+            timeMs = if (location.time > 0L) location.time else System.currentTimeMillis(),
+            accuracyM = if (location.hasAccuracy()) location.accuracy else 0f,
+            speedMps = if (location.hasSpeed() && location.speed >= 0f) location.speed else null,
+        )
+        SkiLive.addPoint(point)
+        updateNotification()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+
+    override fun onProviderEnabled(provider: String) = Unit
+
+    override fun onProviderDisabled(provider: String) {
+        SkiLive.update { it.copy(waitingForGps = true) }
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (!receiving || event == null || event.sensor.type != Sensor.TYPE_PRESSURE) return
+        val pressure = event.values.firstOrNull() ?: return
+        val raw = SkiCalc.barometricAltitude(pressure)
+        barometerSamples++
+        barometricAltitude = raw
+        // Calibra la quota barometrica sulla prima quota GPS disponibile.
+        val offset = barometerOffset
+        if (offset == null && lastGpsAltitude != null) {
+            barometerOffset = lastGpsAltitude!! - raw
+        }
+        if (barometerSamples == 1) {
+            SkiLive.update { it.copy(barometer = true) }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private fun hasLocationPermission(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        return fine || coarse
+    }
+
+    private fun createChannel() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            "Registrazione sci",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "Notifica fissa mentre NOKK registra l'uscita di sci."
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    private fun buildNotification(live: SkiLiveState): Notification {
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_SCI, true)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(
+            this,
+            1,
+            Intent(this, SkiService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stats = live.stats
+        val text = if (live.waitingForGps && live.points.isEmpty()) {
+            "Cerco il segnale GPS…"
+        } else {
+            "${SkiCalc.formatKm(stats.distanceM)} km · ${SkiCalc.formatDuration(live.elapsedMs)} · " +
+                "${SkiCalc.formatKmh(stats.maxSpeedMps)} km/h max"
+        }
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(com.nokk.mobile.R.drawable.ic_stat_ski)
+            .setContentTitle("NOKK · Sci in registrazione")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setContentIntent(open)
+            .addAction(0, "Ferma", stop)
+            .build()
+    }
+
+    private fun updateNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        runCatching {
+            manager.notify(NOTIFICATION_ID, buildNotification(SkiLive.state.value))
+        }
+    }
+
+    companion object {
+        const val ACTION_START = "com.nokk.mobile.ski.action.START"
+        const val ACTION_STOP = "com.nokk.mobile.ski.action.STOP"
+        const val EXTRA_OPEN_SCI = "open_sci"
+        private const val CHANNEL_ID = "ski_recording"
+        private const val NOTIFICATION_ID = 1901
+
+        fun start(context: Context) {
+            val intent = Intent(context, SkiService::class.java).setAction(ACTION_START)
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        fun stop(context: Context) {
+            val intent = Intent(context, SkiService::class.java).setAction(ACTION_STOP)
+            runCatching { context.startService(intent) }
+        }
+    }
+}
+
