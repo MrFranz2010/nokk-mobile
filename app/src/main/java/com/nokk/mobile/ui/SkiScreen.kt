@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,16 +52,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nokk.mobile.ChatViewModel
 import com.nokk.mobile.UiState
+import com.nokk.mobile.ski.AutoStopState
+import com.nokk.mobile.ski.GpxShare
+import com.nokk.mobile.ski.SkiAutoStop
 import com.nokk.mobile.ski.SkiCalc
 import com.nokk.mobile.ski.SkiLive
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ski.SkiStats
+import com.nokk.mobile.ski.compareOutings
+import com.nokk.mobile.ski.computeSkiRecords
 import com.nokk.mobile.voice.HeadsetVoiceService
 import com.nokk.mobile.voice.VoiceState
 import com.nokk.mobile.voice.VoskModel
@@ -117,6 +125,8 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
     var deleting by remember { mutableStateOf<SkiOuting?>(null) }
     var expanded by remember { mutableStateOf<String?>(null) }
     var wasRecording by remember { mutableStateOf(live.recording) }
+    var compareMode by remember { mutableStateOf(false) }
+    var compareIds by remember { mutableStateOf(listOf<String>()) }
 
     val notificationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -410,6 +420,22 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (live.recording) {
+                val autoStop = AutoStopState(
+                    enabled = live.autoStopMinutes > 0,
+                    idle = live.autoStopIdle,
+                    remainingMs = live.autoStopRemainingMs,
+                    shouldStop = false,
+                )
+                SkiAutoStop.pendingLabel(autoStop, live.autoStopMinutes)?.let { label ->
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
             StatGrid(
                 listOf(
                     "Velocità attuale" to "${SkiCalc.formatKmh(stats.currentSpeedMps)} km/h",
@@ -511,12 +537,111 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
             }
         }
 
-        Text(
-            "Storico uscite",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        val records = remember(state.skiOutings) { computeSkiRecords(state.skiOutings) }
+        SkiCard {
+            Text("Record", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(2.dp))
+            if (records.isEmpty) {
+                Text(
+                    "I record personali compaiono dopo la prima uscita salvata.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    "I migliori risultati di tutte le uscite salvate sul telefono, con la data dell'uscita.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                val recordRows = listOf(
+                    Triple(
+                        "Distanza massima",
+                        records.maxDistanceM?.let { "${SkiCalc.formatKm(it.value)} km" },
+                        records.maxDistanceM?.atMs,
+                    ),
+                    Triple(
+                        "Dislivello positivo massimo",
+                        records.maxAscentM?.let { "${SkiCalc.formatMeters(it.value)} m" },
+                        records.maxAscentM?.atMs,
+                    ),
+                    Triple(
+                        "Velocità massima",
+                        records.maxSpeedMps?.let { "${SkiCalc.formatKmh(it.value)} km/h" },
+                        records.maxSpeedMps?.atMs,
+                    ),
+                    Triple(
+                        "Discesa più lunga",
+                        records.longestDescentM?.let { "${SkiCalc.formatMeters(it.value)} m di dislivello" },
+                        records.longestDescentM?.atMs,
+                    ),
+                )
+                for ((label, value, atMs) in recordRows) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                value ?: "non disponibile",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (atMs != null) {
+                            Text(
+                                formatRecordDate(atMs),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Storico uscite",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.skiOutings.size >= 2) {
+                TextButton(onClick = {
+                    compareMode = !compareMode
+                    compareIds = emptyList()
+                }) {
+                    Text(if (compareMode) "Annulla confronto" else "Confronta uscite")
+                }
+            }
+        }
+        val compareOutingsSelected = compareIds.mapNotNull { id ->
+            state.skiOutings.firstOrNull { it.id == id }
+        }
+        if (compareMode) {
+            Text(
+                if (compareOutingsSelected.size < 2) {
+                    "Scegli due uscite da confrontare (${compareOutingsSelected.size}/2)."
+                } else {
+                    "Confronto pronto: la differenza è in percentuale della prima uscita rispetto alla seconda."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            if (compareOutingsSelected.size == 2) {
+                CompareCard(left = compareOutingsSelected[0], right = compareOutingsSelected[1])
+            }
+        }
         if (state.skiOutings.isEmpty()) {
             SkiCard {
                 Text(
@@ -532,6 +657,22 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                     expanded = expanded == outing.id,
                     onToggle = { expanded = if (expanded == outing.id) null else outing.id },
                     onDelete = { deleting = outing },
+                    selectable = compareMode,
+                    selected = outing.id in compareIds,
+                    onSelect = {
+                        compareIds = if (outing.id in compareIds) {
+                            compareIds - outing.id
+                        } else if (compareIds.size < 2) {
+                            compareIds + outing.id
+                        } else {
+                            compareIds
+                        }
+                    },
+                    onExport = {
+                        runCatching { GpxShare.share(context, outing) }.onFailure {
+                            Toast.makeText(context, "Non riesco a esportare il GPX.", Toast.LENGTH_SHORT).show()
+                        }
+                    },
                 )
             }
         }
@@ -581,9 +722,17 @@ private fun OutingCard(
     expanded: Boolean,
     onToggle: () -> Unit,
     onDelete: () -> Unit,
+    selectable: Boolean = false,
+    selected: Boolean = false,
+    onSelect: () -> Unit = {},
+    onExport: () -> Unit = {},
 ) {
     SkiCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            if (selectable) {
+                Checkbox(checked = selected, onCheckedChange = { onSelect() })
+                Spacer(Modifier.width(4.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     formatOutingDate(outing.startedAt),
@@ -596,9 +745,6 @@ private fun OutingCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = "Elimina uscita", tint = MaterialTheme.colorScheme.error)
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -615,6 +761,9 @@ private fun OutingCard(
             TextButton(onClick = onToggle) {
                 Text(if (expanded) "Nascondi traccia" else "Mostra traccia")
             }
+            TextButton(onClick = onExport) {
+                Text("Esporta GPX")
+            }
             Spacer(Modifier.weight(1f))
             if (outing.barometerUsed) {
                 Text(
@@ -622,6 +771,9 @@ private fun OutingCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Filled.Delete, contentDescription = "Elimina uscita", tint = MaterialTheme.colorScheme.error)
             }
         }
         if (expanded) {
@@ -649,7 +801,84 @@ private fun OutingCard(
     }
 }
 
+@Composable
+private fun CompareCard(left: SkiOuting, right: SkiOuting) {
+    val rows = remember(left.id, right.id) { compareOutings(left, right) }
+    SkiCard {
+        Text("Confronto uscite", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "A: ${formatOutingDate(left.startedAt)} · B: ${formatOutingDate(right.startedAt)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth()) {
+            Text("", modifier = Modifier.weight(1.35f))
+            CompareCell("A", Modifier.weight(1f))
+            CompareCell("B", Modifier.weight(1f))
+            CompareCell("A vs B", Modifier.weight(0.9f))
+        }
+        for (row in rows) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    row.label,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1.35f),
+                )
+                Text(
+                    row.left,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    row.right,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    row.difference,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(0.9f),
+                )
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "A vs B: differenza in percentuale di A rispetto a B. Se un dato manca: non disponibile.",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun CompareCell(text: String, modifier: Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.End,
+        modifier = modifier,
+    )
+}
+
 private fun formatOutingDate(timeMs: Long): String =
     Instant.ofEpochMilli(timeMs)
         .atZone(ZoneId.systemDefault())
         .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ITALY))
+
+private fun formatRecordDate(timeMs: Long): String =
+    Instant.ofEpochMilli(timeMs)
+        .atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ITALY))

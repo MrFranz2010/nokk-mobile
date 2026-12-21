@@ -2334,6 +2334,29 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         }
 
         SettingsCard {
+            Text(
+                "Fine uscita automatica",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                "Se durante la registrazione la velocità resta sotto 1 km/h per questo tempo, lo Sci si ferma da solo: l'uscita viene salvata nello storico e arriva la notifica «Uscita salvata» con distanza e dislivello. In sosta la schermata Sci mostra quanto manca al fermo. Con «Mai» la registrazione si ferma solo a mano.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(com.nokk.mobile.ski.SkiAutoStop.OPTIONS_MINUTES) { minutes ->
+                    FilterChip(
+                        selected = state.skiAutoStopMinutes == minutes,
+                        onClick = { viewModel.setSkiAutoStopMinutes(minutes) },
+                        label = { Text(if (minutes <= 0) "Mai" else "$minutes min") },
+                    )
+                }
+            }
+        }
+
+        SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Dati sci nella chat",

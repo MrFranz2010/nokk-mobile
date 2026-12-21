@@ -188,6 +188,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_HEADSET_VOICE, value).apply()
         }
 
+    /** Minuti di sosta (velocità sotto 1 km/h) prima del fermo automatico; 0 = mai. */
+    var skiAutoStopMinutes: Int
+        get() = prefs.getInt(KEY_SKI_AUTO_STOP, com.nokk.mobile.ski.SkiAutoStop.DEFAULT_MINUTES)
+        set(value) {
+            prefs.edit().putInt(KEY_SKI_AUTO_STOP, value).apply()
+        }
+
     /** Allega i dati sci di oggi e dell'ultima uscita ai messaggi della chat. */
     var skiAttachContext: Boolean
         get() = prefs.getBoolean(KEY_SKI_CHAT_CONTEXT, true)
@@ -230,6 +237,7 @@ class NokkPrefs(context: Context) {
         const val KEY_SKI_CHAT_CONTEXT = "ski_chat_context"
         const val KEY_VOICE_ASSISTANT = "voice_assistant"
         const val KEY_HEADSET_VOICE = "headset_voice"
+        const val KEY_SKI_AUTO_STOP = "ski_auto_stop_minutes"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */
         const val DEFAULT_UPDATE_CHANNEL =

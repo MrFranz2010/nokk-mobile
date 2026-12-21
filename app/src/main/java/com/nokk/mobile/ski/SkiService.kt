@@ -46,6 +46,12 @@ data class SkiLiveState(
     val waitingForGps: Boolean = false,
     val error: String? = null,
     val voiceState: VoiceState = VoiceState.OFF,
+    /** Soglia attiva di fine automatica in minuti (0 = mai). */
+    val autoStopMinutes: Int = 0,
+    /** Vero se il GPS vede l'utente fermo: il fermo automatico è in attesa. */
+    val autoStopIdle: Boolean = false,
+    /** Millisecondi che mancano al fermo automatico, se in attesa. */
+    val autoStopRemainingMs: Long? = null,
 )
 
 object SkiLive {
@@ -75,10 +81,15 @@ object SkiLive {
         }
     }
 
-    fun tick(now: Long) {
+    fun tick(now: Long, autoStopMinutes: Int, autoStop: AutoStopState) {
         _state.update { current ->
             if (!current.recording) current
-            else current.copy(elapsedMs = (now - current.startedAt).coerceAtLeast(0L))
+            else current.copy(
+                elapsedMs = (now - current.startedAt).coerceAtLeast(0L),
+                autoStopMinutes = autoStopMinutes,
+                autoStopIdle = autoStop.idle,
+                autoStopRemainingMs = autoStop.remainingMs,
+            )
         }
     }
 
@@ -114,7 +125,15 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     private val ticker = object : Runnable {
         override fun run() {
             if (!receiving) return
-            SkiLive.tick(System.currentTimeMillis())
+            val now = System.currentTimeMillis()
+            val minutes = (application as NokkApplication).prefs.skiAutoStopMinutes
+            val autoStop = SkiAutoStop.check(SkiLive.state.value.points, now, minutes)
+            SkiLive.tick(now, minutes, autoStop)
+            if (autoStop.shouldStop) {
+                // Sosta abbastanza lunga: fine uscita automatica.
+                stopRecording(auto = true)
+                return
+            }
             updateNotification()
             handler.postDelayed(this, 1000L)
         }
@@ -225,7 +244,11 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         }
     }
 
-    private fun stopRecording() {
+    /**
+     * Ferma la registrazione e salva l'uscita. Con [auto] vero (sosta lunga)
+     * manda la notifica «Uscita salvata» con il riepilogo.
+     */
+    private fun stopRecording(auto: Boolean = false) {
         if (!receiving) {
             stopSelf()
             return
@@ -237,6 +260,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         runCatching { sensorManager.unregisterListener(this) }
         val live = SkiLive.state.value
         val points = live.points
+        var saved: SkiOuting? = null
         if (points.size >= 2) {
             val stats = SkiCalc.analyze(points)
             val accepted = SkiCalc.filter(points)
@@ -257,10 +281,12 @@ class SkiService : Service(), LocationListener, SensorEventListener {
                     points = accepted,
                 )
                 store.save(outing)
+                saved = outing
             }
         }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         SkiLive.finish()
+        if (auto && saved != null) notifySaved(saved)
         stopSelf()
     }
 
@@ -370,6 +396,52 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         manager.createNotificationChannel(channel)
     }
 
+    private fun createSavedChannel() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (manager.getNotificationChannel(SAVED_CHANNEL_ID) != null) return
+        val channel = NotificationChannel(
+            SAVED_CHANNEL_ID,
+            "Uscita sci salvata",
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = "Avviso quando lo Sci si ferma da solo per la sosta e salva l'uscita."
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    /** Notifica «Uscita salvata» con distanza e dislivello, dopo il fermo automatico. */
+    private fun notifySaved(outing: SkiOuting) {
+        createSavedChannel()
+        val open = PendingIntent.getActivity(
+            this,
+            3,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_SCI, true)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val summary = "${SkiCalc.formatKm(outing.distanceM)} km · " +
+            "dislivello in discesa ${SkiCalc.formatMeters(outing.descentM)} m · " +
+            "durata ${SkiCalc.formatDuration(outing.movingMs)}"
+        val notification = NotificationCompat.Builder(this, SAVED_CHANNEL_ID)
+            .setSmallIcon(com.nokk.mobile.R.drawable.ic_stat_ski)
+            .setContentTitle("Uscita salvata")
+            .setContentText(summary)
+            .setStyle(
+                NotificationCompat.BigTextStyle().bigText(
+                    "Registrazione fermata da sola dopo la sosta sotto 1 km/h.\n$summary",
+                ),
+            )
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(open)
+            .build()
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        runCatching { manager.notify(SAVED_NOTIFICATION_ID, notification) }
+    }
+
     private fun buildNotification(live: SkiLiveState): Notification {
         val open = PendingIntent.getActivity(
             this,
@@ -428,6 +500,8 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         const val EXTRA_OPEN_SCI = "open_sci"
         private const val CHANNEL_ID = "ski_recording"
         private const val NOTIFICATION_ID = 1901
+        private const val SAVED_CHANNEL_ID = "ski_saved"
+        private const val SAVED_NOTIFICATION_ID = 1903
 
         fun start(context: Context) {
             val intent = Intent(context, SkiService::class.java).setAction(ACTION_START)
