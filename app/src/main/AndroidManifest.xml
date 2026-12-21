@@ -76,6 +76,13 @@
             android:foregroundServiceType="location|microphone"
             android:label="Registrazione sci" />
 
+        <!-- Ascolto di "hey nokk" con le cuffie collegate, anche fuori dallo Sci. -->
+        <service
+            android:name=".voice.HeadsetVoiceService"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            android:label="Hey nokk con le cuffie" />
+
         <!-- L'APK scaricato in cache viene passato al programma di installazione. -->
         <provider
             android:name="androidx.core.content.FileProvider"

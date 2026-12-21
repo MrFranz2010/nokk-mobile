@@ -49,6 +49,7 @@ import com.nokk.mobile.ui.archiveSignatureDigests
 import com.nokk.mobile.ui.installedSignatureDigests
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.skiChatContext
+import com.nokk.mobile.voice.HeadsetVoiceService
 import com.nokk.mobile.notify.cancelApprovalNotification
 import com.nokk.mobile.notify.notifyApproval
 import com.nokk.mobile.notify.scheduleJobWatch
@@ -131,6 +132,7 @@ data class UiState(
     val skiOutings: List<SkiOuting> = emptyList(),
     val skiAttachContext: Boolean = true,
     val voiceAssistant: Boolean = true,
+    val headsetVoice: Boolean = true,
     val pendingApprovals: List<ApprovalRequest> = emptyList(),
     val approvalBusy: Set<String> = emptySet(),
     val approvalNotice: String? = null,
@@ -187,6 +189,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 skiAttachContext = prefs.skiAttachContext,
                 skiOutings = skiStore.load(),
                 voiceAssistant = prefs.voiceAssistant,
+                headsetVoice = prefs.headsetVoice,
             )
         }
         // La voce in cuffia della sezione Sci passa dalla chat per salvare e mostrare i messaggi.
@@ -818,6 +821,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 pipelineNotice = null,
             )
         }
+        HeadsetVoiceService.ensure(application)
         refreshWidgets()
     }
 
@@ -857,6 +861,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     error = null,
                 )
             }
+            // Con la sessione attiva può partire l'ascolto con le cuffie.
+            HeadsetVoiceService.ensure(application)
             refreshBots()
             syncChats()
         }
@@ -1388,6 +1394,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setVoiceAssistant(on: Boolean) {
         prefs.voiceAssistant = on
         _state.update { it.copy(voiceAssistant = on) }
+    }
+
+    /** Accende o spegne «hey nokk» con le cuffie collegate, anche fuori dallo Sci. */
+    fun setHeadsetVoice(on: Boolean) {
+        prefs.headsetVoice = on
+        _state.update { it.copy(headsetVoice = on) }
+        HeadsetVoiceService.ensure(application)
     }
 
     /**

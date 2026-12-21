@@ -28,7 +28,7 @@ import androidx.core.content.ContextCompat
 import com.nokk.mobile.MainActivity
 import com.nokk.mobile.NokkApplication
 import com.nokk.mobile.data.SkiStore
-import com.nokk.mobile.voice.VoiceSession
+import com.nokk.mobile.voice.VoiceHost
 import com.nokk.mobile.voice.VoiceState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -109,7 +109,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     private var barometricAltitude: Double? = null
     private var lastGpsAltitude: Double? = null
     private var barometerSamples = 0
-    private var voiceSession: VoiceSession? = null
+    private var voiceHost: VoiceHost? = null
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -140,7 +140,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
                 return START_NOT_STICKY
             }
             ACTION_LISTEN -> {
-                if (receiving) voiceSession?.trigger()
+                if (receiving) voiceHost?.trigger()
                 else stopSelf()
                 return START_STICKY
             }
@@ -190,29 +190,21 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         startVoice()
     }
 
-    /** Avvia la voce in cuffia: parola "hey nokk" e comandi vocali. */
+    /** Avvia la voce in cuffia con il componente condiviso: "hey nokk" e domande. */
     private fun startVoice() {
-        voiceSession?.stop()
+        voiceHost?.stop()
         val app = application as NokkApplication
-        val session = VoiceSession(
-            context = this,
-            prefs = app.prefs,
-            skiStore = app.skiStore,
-            onAsk = { question, callback ->
-                val handler = app.voiceAsk
-                if (handler != null) handler(question, callback) else callback(null)
-            },
-            onState = { state ->
-                SkiLive.update { it.copy(voiceState = state) }
-            },
-        )
-        voiceSession = session
-        session.start()
+        val host = VoiceHost(this) { state ->
+            SkiLive.update { it.copy(voiceState = state) }
+        }
+        voiceHost = host
+        // Nello Sci comanda l'interruttore "Voce in cuffia (hey nokk)".
+        host.start(wakeRequested = app.prefs.voiceAssistant, useMediaButton = true)
     }
 
     private fun stopVoice() {
-        runCatching { voiceSession?.stop() }
-        voiceSession = null
+        runCatching { voiceHost?.stop() }
+        voiceHost = null
     }
 
     private fun startSensors() {

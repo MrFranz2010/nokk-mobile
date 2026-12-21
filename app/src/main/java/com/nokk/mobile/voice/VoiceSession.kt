@@ -23,21 +23,22 @@ import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import android.media.session.MediaSession
 import androidx.core.content.ContextCompat
-import com.nokk.mobile.data.NokkPrefs
 import com.nokk.mobile.data.SkiStore
 import java.util.Locale
 
 /**
- * Voce in cuffia durante la registrazione Sci: parola "hey nokk" con Vosk
- * offline, domanda con il riconoscimento vocale di Android, pausa e ripresa
- * della musica, risposta con la sintesi vocale italiana.
+ * Voce in cuffia (usata dallo Sci e dall'ascolto con le cuffie): parola
+ * "hey nokk" con Vosk offline, domanda con il riconoscimento vocale di
+ * Android, pausa e ripresa della musica, risposta con la sintesi vocale
+ * italiana.
  */
 class VoiceSession(
     private val context: Context,
-    private val prefs: NokkPrefs,
     private val skiStore: SkiStore,
     private val onAsk: (String, (String?) -> Unit) -> Unit,
     private val onState: (VoiceState) -> Unit,
+    /** Vero se il tasto play/pausa delle cuffie deve avviare la domanda. */
+    private val useMediaButton: Boolean = true,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -47,6 +48,7 @@ class VoiceSession(
     private var wake: WakeWordEngine? = null
     private var commandRecognizer: SpeechRecognizer? = null
     private var commandTimeout: Runnable? = null
+    private var commandStart: Runnable? = null
     private var commandActive = false
     private var mediaSession: MediaSession? = null
 
@@ -97,7 +99,8 @@ class VoiceSession(
 
     private val musicGate = MusicGate(musicActions)
 
-    fun start() {
+    /** [wakeRequested]: vero se "hey nokk" deve restare in ascolto. */
+    fun start(wakeRequested: Boolean) {
         if (started) return
         started = true
         voice = VoiceAssistant(
@@ -147,8 +150,8 @@ class VoiceSession(
             onState = onState,
         )
         initTts()
-        activateMediaSession()
-        val wakeAvailable = prefs.voiceAssistant &&
+        if (useMediaButton) activateMediaSession()
+        val wakeAvailable = wakeRequested &&
             VoskModel.isInstalled(context) &&
             hasPermission(Manifest.permission.RECORD_AUDIO)
         voice?.start(wakeAvailable)
@@ -212,22 +215,38 @@ class VoiceSession(
 
     // --- Domanda (riconoscimento vocale di Android) ---
 
-    @SuppressLint("MissingPermission")
     private fun startCommandNow() {
         stopRecognizerOnly()
+        cancelCommandStart()
         if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
             voice?.onCommandResult("")
             return
         }
-        routeToHeadsetMic()
+        commandActive = true
+        // Con le cuffie Bluetooth il microfono passa da SCO (A2DP è già in
+        // pausa): si aspetta un attimo che la rotta sia pronta prima di aprire
+        // il riconoscimento, così non si accavallano i due profili.
+        if (routeToHeadsetMic()) {
+            val begin = Runnable { beginRecognizer() }
+            commandStart = begin
+            mainHandler.postDelayed(begin, SCO_SETTLE_MS)
+        } else {
+            beginRecognizer()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun beginRecognizer() {
+        commandStart = null
+        if (!commandActive) return
         val recognizer = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
         if (recognizer == null) {
+            commandActive = false
             restoreAudioRoute()
             voice?.onCommandResult("")
             return
         }
         commandRecognizer = recognizer
-        commandActive = true
         recognizer.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = Unit
 
@@ -277,10 +296,16 @@ class VoiceSession(
 
     private fun stopCommandNow() {
         commandActive = false
+        cancelCommandStart()
         commandTimeout?.let { mainHandler.removeCallbacks(it) }
         commandTimeout = null
         stopRecognizerOnly()
         if (started) restoreAudioRoute()
+    }
+
+    private fun cancelCommandStart() {
+        commandStart?.let { mainHandler.removeCallbacks(it) }
+        commandStart = null
     }
 
     private fun stopRecognizerOnly() {
@@ -452,24 +477,32 @@ class VoiceSession(
         }
     }
 
-    /** Manda microfono e audio verso le cuffie Bluetooth (SCO) se ci sono. */
+    /**
+     * Manda microfono e audio verso le cuffie Bluetooth (SCO) se ci sono.
+     * Restituisce vero se ha attivato il profilo SCO.
+     */
     @SuppressLint("MissingPermission")
-    private fun routeToHeadsetMic() {
+    private fun routeToHeadsetMic(): Boolean {
+        var scoActive = false
         runCatching {
             audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val sco = audioManager.availableCommunicationDevices
                     .firstOrNull { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
-                if (sco != null) audioManager.setCommunicationDevice(sco)
+                if (sco != null) {
+                    scoActive = audioManager.setCommunicationDevice(sco)
+                }
             } else {
                 if (audioManager.isBluetoothScoAvailableOffCall) {
                     @Suppress("DEPRECATION")
                     audioManager.startBluetoothSco()
                     @Suppress("DEPRECATION")
                     audioManager.isBluetoothScoOn = true
+                    scoActive = true
                 }
             }
         }
+        return scoActive
     }
 
     /** Torna ad audio normale (musica e altoparlante). */
@@ -492,5 +525,6 @@ class VoiceSession(
 
     private companion object {
         const val COMMAND_TIMEOUT_MS = 8_000L
+        const val SCO_SETTLE_MS = 350L
     }
 }

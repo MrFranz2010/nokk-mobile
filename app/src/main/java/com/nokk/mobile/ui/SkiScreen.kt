@@ -60,6 +60,7 @@ import com.nokk.mobile.ski.SkiLive
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ski.SkiStats
+import com.nokk.mobile.voice.HeadsetVoiceService
 import com.nokk.mobile.voice.VoiceState
 import com.nokk.mobile.voice.VoskModel
 import kotlinx.coroutines.launch
@@ -154,6 +155,10 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
     LaunchedEffect(Unit) {
         viewModel.refreshSki()
         modelInstalled = VoskModel.isInstalled(context)
+    }
+    // Appena modello e microfono sono pronti, l'ascolto con le cuffie può partire.
+    LaunchedEffect(modelInstalled, audioOk) {
+        if (modelInstalled && audioOk) HeadsetVoiceService.ensure(context)
     }
     LaunchedEffect(live.recording) {
         if (wasRecording && !live.recording) viewModel.refreshSki()
@@ -455,7 +460,8 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
             } else if (!modelInstalled) {
                 Text(
                     "Scarica una volta il modello voce italiano (circa 50 MB) con la rete: dopo, la parola " +
-                        "«hey nokk» funziona senza rete, solo mentre la registrazione Sci è in corso.",
+                        "«hey nokk» funziona senza rete mentre registri lo Sci e, con le cuffie collegate, anche " +
+                        "fuori dallo Sci (Impostazioni → Hey nokk con le cuffie).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -496,9 +502,9 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                 }
             } else {
                 Text(
-                    "Parola «hey nokk» pronta: funziona senza rete mentre registri. Di' «hey nokk» e fai la " +
-                        "domanda, oppure premi Ascolta nella notifica (o il tasto play/pausa delle cuffie). " +
-                        "La musica va in pausa e riparte dopo la risposta.",
+                    "Parola «hey nokk» pronta: funziona senza rete mentre registri e, con le cuffie collegate, " +
+                        "anche fuori dallo Sci. Di' «hey nokk» e fai la domanda, oppure premi Ascolta nella " +
+                        "notifica (o il tasto play/pausa delle cuffie). La musica va in pausa e riparte dopo la risposta.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ui.NokkApp
+import com.nokk.mobile.voice.HeadsetVoiceService
 import com.nokk.mobile.ui.NokkTheme
 
 class MainActivity : ComponentActivity() {
@@ -63,6 +64,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.setAppForeground(true)
+        // Con cuffie collegate e interruttore acceso, "hey nokk" resta attivo.
+        HeadsetVoiceService.ensure(this)
     }
 
     override fun onStop() {

@@ -19,9 +19,12 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
   `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
   `JobSnapshotTest`, `RemindersTest`, `PlannerCacheTest`, `SignatureCheckTest`,
   `UpdateScheduleTest`, `SkiCalcTest`, `SkiMapCalcTest`, `SkiStoreTest`,
-  `ApprovalTest`, `VoiceAssistantTest`).
+  `ApprovalTest`, `VoiceAssistantTest`, `HeadsetVoiceTest`).
 - `app/src/main/java/com/nokk/mobile/voice/` — voce in cuffia: parola "hey nokk"
-  offline con Vosk, stato (`VoiceAssistant`), TTS e musica (`VoiceSession`).
+  offline con Vosk, stato (`VoiceAssistant`), TTS e musica (`VoiceSession`),
+  componente condiviso tra Sci e cuffie (`VoiceHost`), servizio in primo piano
+  per l'ascolto con le cuffie (`HeadsetVoiceService`, `HeadsetGate`). La parola
+  resta spenta senza cuffie fuori dallo Sci: non aprire il microfono a vuoto.
 - `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci (`SkiCalc`),
   calcoli della mappa (`SkiMapCalc`) e servizio in primo piano (`SkiService`)
   con GPS e barometro.

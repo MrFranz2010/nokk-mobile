@@ -2310,8 +2310,21 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Hey nokk con le cuffie",
+                detail = "Con cuffie Bluetooth o con filo collegate, «hey nokk» resta in ascolto anche fuori dallo Sci e con l'app in background: la musica va in pausa, NOKK risponde in cuffia e la musica riparte. Senza cuffie l'ascolto è spento. Serve il modello voce italiano scaricato dalla sezione Sci e il permesso microfono.",
+            ) {
+                Switch(
+                    checked = state.headsetVoice,
+                    onCheckedChange = viewModel::setHeadsetVoice,
+                )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Voce in cuffia (hey nokk)",
-                detail = "Mentre registri lo Sci puoi dire «hey nokk» e fare una domanda: la musica va in pausa, NOKK risponde ad alta voce e poi la musica riparte. La parola funziona senza rete dopo aver scaricato il modello voce italiano dalla sezione Sci. Sempre disponibili anche il pulsante Ascolta nella notifica e il tasto play/pausa delle cuffie.",
+                detail = "Mentre registri lo Sci puoi dire «hey nokk» e fare una domanda: la musica va in pausa, NOKK risponde ad alta voce e poi la musica riparte. Funziona senza rete dopo aver scaricato il modello voce italiano dalla sezione Sci. Sempre disponibili anche il pulsante Ascolta nella notifica e il tasto play/pausa delle cuffie. Fuori dallo Sci l'ascolto con le cuffie si accende con «Hey nokk con le cuffie».",
             ) {
                 Switch(
                     checked = state.voiceAssistant,
