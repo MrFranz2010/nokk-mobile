@@ -33,9 +33,11 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
   (`SkiCompare`). Logica pura in `SkiAutoStop`/`SkiGpx`/`SkiRecords`/
   `SkiCompare`: niente Android, così si prova con tracce finte.
 - `app/src/main/java/com/nokk/mobile/ui/SkiMap.kt` — mappa della sezione Sci
-  (osmdroid): base OpenStreetMap, piste OpenSnowMap (CC-BY-SA) e traccia del
-  percorso. Le tessere si scaricano con la rete e restano in cache; non fare
-  download in blocco (vietato dalle politiche dei server delle tessere).
+  (osmdroid): base OpenStreetMap (filtro scuro con i temi scuri), piste
+  OpenSnowMap (CC-BY-SA), traccia del percorso, posizione attuale con cerchio
+  di precisione, zoom + / −, *Ricentra* e schermo intero. Le tessere si scaricano
+  con la rete e restano in cache; non fare download in blocco (vietato dalle
+  politiche dei server delle tessere).
 - `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare
   nel repository: senza una firma stabile Android rifiuta l'aggiornamento.
 

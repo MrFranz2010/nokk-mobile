@@ -371,14 +371,15 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(240.dp)
+                        .height(380.dp)
                         .clip(RoundedCornerShape(14.dp)),
                 )
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "Percorso in rosa, partenza verde, arrivo rosso, posizione attuale blu. " +
-                    "Le piste da sci sono le linee colorate della mappa.",
+                "Tocca o pizzica la mappa, usa + e − per lo zoom e «Ingrandisci» per tutto lo schermo. " +
+                    "Percorso in rosa, partenza verde, arrivo rosso, posizione attuale blu con alone e precisione. " +
+                    "Le piste da sci sono le linee colorate della mappa; con i temi scuri la mappa diventa scura.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -787,7 +788,7 @@ private fun OutingCard(
                     hint = null,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(330.dp)
                         .clip(RoundedCornerShape(14.dp)),
                 )
                 Spacer(Modifier.height(4.dp))

@@ -1,3 +1,15 @@
+NOKK Mobile 1.16
+
+Mappa Sci più grande, più chiara e comoda:
+
+- Mappa più grande: nella sezione Sci passa da 240 a 380 dp di altezza; nello storico, con «Mostra traccia», da 220 a 330 dp. Il pulsante «Ingrandisci» apre la mappa a schermo intero, con «Riduci» per tornare indietro.
+- Più comoda da usare: pulsanti + e − per lo zoom (oltre a pizzicare e trascinare), pulsante «Ricentra» se sposti la mappa, zoom massimo portato a 19 per vedere più dettagli, cache delle tessere più capiente (200 MB) per avere più mappa anche senza rete.
+- Tema scuro: la mappa segue il tema dell'app. Con i temi scuri (Nokk, Ametista, Oceano, Foresta o Segui sfondo scuro) le tessere OpenStreetMap diventano scure, mentre piste, percorso e indicatori restano colorati. Con il tema chiaro la mappa resta chiara.
+- Indicatore di posizione: pallino blu con anello bianco e alone, visibile anche prima di Avvia (posizione del telefono) e durante la registrazione; intorno compare il cerchio azzurro della precisione del GPS.
+- Tratto percorso più leggibile: linea rosa più spessa con bordo bianco e ombra, disegnata lungo tutto il percorso (fino a 1500 punti prima di ridurla), con partenza verde e arrivo rosso.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.15
 
 Sezione Sci più utile dopo l'uscita:

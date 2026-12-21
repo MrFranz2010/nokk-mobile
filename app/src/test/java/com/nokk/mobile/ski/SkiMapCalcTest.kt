@@ -49,4 +49,25 @@ class SkiMapCalcTest {
         assertTrue(box.minLat >= full.minLat && box.maxLat <= full.maxLat)
         assertTrue(box.minLon >= full.minLon && box.maxLon <= full.maxLon)
     }
+
+    @Test
+    fun accuracyCircleIsCenteredAndUsesMeters() {
+        val circle = SkiMapCalc.accuracyCircle(46.0, 11.0, 100.0, steps = 36)
+        assertEquals(36, circle.size)
+        val box = SkiMapCalc.bounds(circle.map { point(it.lat, it.lon) })!!
+        assertEquals(46.0, (box.minLat + box.maxLat) / 2.0, 1e-6)
+        assertEquals(11.0, (box.minLon + box.maxLon) / 2.0, 1e-6)
+        // 100 m in gradi di latitudine: circa 0.0009.
+        assertEquals(0.0009, (box.maxLat - box.minLat) / 2.0, 0.00005)
+        // Alla stessa latitudine un grado di longitudine è più corto.
+        assertTrue(box.maxLon - box.minLon > box.maxLat - box.minLat)
+    }
+
+    @Test
+    fun accuracyCircleIgnoresInvalidRadius() {
+        assertTrue(SkiMapCalc.accuracyCircle(46.0, 11.0, 0.0).isEmpty())
+        assertTrue(SkiMapCalc.accuracyCircle(46.0, 11.0, -5.0).isEmpty())
+        assertTrue(SkiMapCalc.accuracyCircle(46.0, 11.0, Double.NaN).isEmpty())
+        assertTrue(SkiMapCalc.accuracyCircle(46.0, 11.0, 100.0, steps = 2).isEmpty())
+    }
 }

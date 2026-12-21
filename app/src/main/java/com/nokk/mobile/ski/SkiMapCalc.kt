@@ -8,13 +8,18 @@ data class SkiBox(
     val maxLon: Double,
 )
 
+/** Punto geografico semplice per i disegni della mappa. */
+data class SkiGeoPoint(val lat: Double, val lon: Double)
+
 /**
  * Calcoli puri per la mappa della sezione Sci: nessuna dipendenza da Android,
  * così si provano con tracce finte nei test unitari.
  */
 object SkiMapCalc {
     /** Punti massimi disegnati sulla mappa: una traccia lunga resta leggera. */
-    const val MAX_MAP_POINTS = 600
+    const val MAX_MAP_POINTS = 1500
+
+    private const val METERS_PER_DEGREE_LAT = 111_320.0
 
     /** Riquadro che contiene tutti i punti; null se non ci sono punti. */
     fun bounds(points: List<SkiPoint>): SkiBox? {
@@ -48,5 +53,34 @@ object SkiMapCalc {
             lastIndex = index
         }
         return result
+    }
+
+    /**
+     * Cerchio approssimato con [steps] punti intorno a ([lat], [lon]) con
+     * raggio [accuracyM] metri: serve per il cerchio di precisione del GPS.
+     * Lista vuota se il raggio non è valido.
+     */
+    fun accuracyCircle(
+        lat: Double,
+        lon: Double,
+        accuracyM: Double,
+        steps: Int = 48,
+    ): List<SkiGeoPoint> {
+        if (!accuracyM.isFinite() || accuracyM <= 0.0 || steps < 3) return emptyList()
+        if (!lat.isFinite() || !lon.isFinite()) return emptyList()
+        val dLat = accuracyM / METERS_PER_DEGREE_LAT
+        val cosLat = kotlin.math.cos(Math.toRadians(lat))
+        val dLon = accuracyM / (METERS_PER_DEGREE_LAT * kotlin.math.max(0.01, kotlin.math.abs(cosLat)))
+        val points = ArrayList<SkiGeoPoint>(steps)
+        for (i in 0 until steps) {
+            val angle = 2.0 * Math.PI * i / steps
+            points.add(
+                SkiGeoPoint(
+                    lat + dLat * kotlin.math.sin(angle),
+                    lon + dLon * kotlin.math.cos(angle),
+                ),
+            )
+        }
+        return points
     }
 }
