@@ -1,3 +1,15 @@
+NOKK Mobile 1.18
+
+Sci a schermo intero con mappa centrale:
+
+- Mappa centrale: entrando in Sci la mappa occupa tutto lo spazio disponibile, subito grande, senza schede da ingrandire. Tolti il pulsante Avvia gigante in cima e il blocco di crediti sotto la mappa; i crediti restano in una riga piccola sul bordo. Controlli +, − e Ricentra come pulsanti rotondi sopra la mappa.
+- Pannello in basso trascinabile: chiuso occupa una fascia bassa con maniglia e titolo; si trascina in su e si richiude trascinandolo giù. Dentro: Avvia/Ferma con tempo, distanza e dislivello durante la registrazione; voci per le tue sessioni (storico) e i record. Con registrazione in corso il pannello chiuso mostra tempo, distanza e Ferma, e la mappa segue il GPS.
+- Tap sulle piste: toccando una pista si evidenzia e compare un pannello con nome (se disponibile), difficoltà, lunghezza calcolata, quota di partenza e arrivo, dislivello e meteo (temperatura, vento, cielo, neve fresca). Meteo da Open-Meteo (gratuito, senza chiave), con messaggio chiaro senza rete. Se lunghezza o nome non sono disponibili: «non disponibile».
+- Tap sul resto della mappa: chiude il pannello della pista e apre il pannello in basso con le voci.
+- Tema scuro coerente; funziona anche senza rete (mappa vettoriale in cache, traccia rosa, partenza, arrivo, pallino blu).
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.17
 
 Mappa Sci più nitida e dettagliata:

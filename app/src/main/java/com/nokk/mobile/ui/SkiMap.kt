@@ -43,6 +43,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nokk.mobile.BuildConfig
 import com.nokk.mobile.ski.SkiBox
+import com.nokk.mobile.ski.SkiGeoPoint
 import com.nokk.mobile.ski.SkiMapCalc
 import com.nokk.mobile.ski.SkiPoint
 import kotlinx.coroutines.delay
@@ -106,6 +107,7 @@ private const val SRC_END = "nokk-end"
 private const val SRC_ACCURACY = "nokk-accuracy"
 private const val SRC_HERE = "nokk-here"
 private const val SRC_PISTES = "nokk-pistes"
+private const val SRC_SELECTED = "nokk-selected-piste"
 private const val SRC_VECTOR = "openmaptiles"
 
 /** Posizione da mostrare sulla mappa. */
@@ -226,6 +228,14 @@ private fun trackLineLayer(): LineLayer = LineLayer("nokk-track-line", SRC_TRACK
     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
 )
 
+private fun selectedPisteLayer(): LineLayer = LineLayer("nokk-selected-piste", SRC_SELECTED).withProperties(
+    PropertyFactory.lineColor("#FFD600"),
+    PropertyFactory.lineOpacity(1f),
+    PropertyFactory.lineWidth(8f),
+    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+)
+
 private fun accuracyFillLayer(): FillLayer = FillLayer("nokk-accuracy-fill", SRC_ACCURACY).withProperties(
     PropertyFactory.fillColor(ACCURACY_FILL),
     PropertyFactory.fillOpacity(0.14f),
@@ -248,6 +258,7 @@ private fun dotLayer(id: String, sourceId: String, color: String, radius: Float)
 private class SkiMapController(
     val mapView: MapView,
     val density: Float,
+    val onMapTap: (Double, Double) -> Unit = { _, _ -> },
 ) {
     var map: MapLibreMap? = null
     var onUserMove: () -> Unit = {}
@@ -267,17 +278,23 @@ private class SkiMapController(
     private var follow = true
     private var here: MapFix? = null
     private var dark = false
+    private var selectedPiste: List<SkiGeoPoint> = emptyList()
 
     private var trackSrc: GeoJsonSource? = null
     private var startSrc: GeoJsonSource? = null
     private var endSrc: GeoJsonSource? = null
     private var accuracySrc: GeoJsonSource? = null
     private var hereSrc: GeoJsonSource? = null
+    private var selectedSrc: GeoJsonSource? = null
 
     fun onMapReady(m: MapLibreMap) {
         map = m
         m.addOnCameraMoveStartedListener { reason ->
             if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onUserMove()
+        }
+        m.addOnMapClickListener { point ->
+            onMapTap(point.latitude, point.longitude)
+            true
         }
         applyStyle()
         applyCamera()
@@ -296,6 +313,7 @@ private class SkiMapController(
         follow: Boolean,
         here: MapFix?,
         dark: Boolean,
+        selectedPiste: List<SkiGeoPoint> = emptyList(),
     ) {
         this.points = points
         this.sampled = sampled
@@ -303,6 +321,7 @@ private class SkiMapController(
         this.follow = follow
         this.here = here
         this.dark = dark
+        this.selectedPiste = selectedPiste
         applyStyle()
         pushData()
         applyCamera()
@@ -352,11 +371,13 @@ private class SkiMapController(
         val end = GeoJsonSource(SRC_END, emptyFc())
         val accuracy = GeoJsonSource(SRC_ACCURACY, emptyFc())
         val hereSrc = GeoJsonSource(SRC_HERE, emptyFc())
+        val selected = GeoJsonSource(SRC_SELECTED, emptyFc())
         trackSrc = track
         startSrc = start
         endSrc = end
         accuracySrc = accuracy
         this.hereSrc = hereSrc
+        selectedSrc = selected
 
         val layers: List<Layer> = buildList {
             // Nello stile offline manca la sorgente vettoriale: niente cime.
@@ -367,6 +388,7 @@ private class SkiMapController(
             ))
             add(accuracyFillLayer())
             add(accuracyLineLayer())
+            add(selectedPisteLayer())
             add(trackShadowLayer())
             add(trackCasingLayer())
             add(trackLineLayer())
@@ -405,6 +427,7 @@ private class SkiMapController(
             .withSource(end)
             .withSource(accuracy)
             .withSource(hereSrc)
+            .withSource(selected)
         for (layer in layers) builder.withLayer(layer)
 
         m.setStyle(builder) { loaded ->
@@ -432,6 +455,10 @@ private class SkiMapController(
         }
         accuracySrc?.setGeoJson(if (ring.size >= 3) polygonFc(ring) else emptyFc())
         hereSrc?.setGeoJson(if (live && fix != null) pointFc(fix.lat, fix.lon) else emptyFc())
+        val selectedGeo = selectedPiste.map { Point.fromLngLat(it.lon, it.lat) }
+        selectedSrc?.setGeoJson(
+            if (selectedGeo.size >= 2) lineFc(selectedGeo) else emptyFc(),
+        )
     }
 
     private fun visibleBounds(m: MapLibreMap): LatLngBounds? =
@@ -507,7 +534,11 @@ private class SkiMapController(
     }
 }
 
-private fun createSkiMap(context: Context, onUserMove: () -> Unit): SkiMapController {
+private fun createSkiMap(
+    context: Context,
+    onUserMove: () -> Unit,
+    onMapTap: (Double, Double) -> Unit = { _, _ -> },
+): SkiMapController {
     configureTileHttp(context)
     val options = MapLibreMapOptions()
         .logoEnabled(false)
@@ -529,7 +560,7 @@ private fun createSkiMap(context: Context, onUserMove: () -> Unit): SkiMapContro
         }
         false
     }
-    val controller = SkiMapController(mapView, context.resources.displayMetrics.density)
+    val controller = SkiMapController(mapView, context.resources.displayMetrics.density, onMapTap)
     controller.onUserMove = onUserMove
     mapView.addOnDidFailLoadingMapListener { controller.onStyleFailed() }
     mapView.getMapAsync { map -> controller.onMapReady(map) }
@@ -573,6 +604,8 @@ private fun MapPanel(
     follow: Boolean,
     onFollowChange: (Boolean) -> Unit,
     here: MapFix?,
+    onMapTap: (Double, Double) -> Unit = { _, _ -> },
+    selectedPiste: List<SkiGeoPoint> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -606,7 +639,7 @@ private fun MapPanel(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                val controller = createSkiMap(ctx) { onFollowChange(false) }
+                val controller = createSkiMap(ctx, { onFollowChange(false) }, onMapTap)
                 controllerRef = controller
                 mapViewRef = controller.mapView
                 controller.mapView
@@ -621,6 +654,7 @@ private fun MapPanel(
                     follow = follow,
                     here = here,
                     dark = dark,
+                    selectedPiste = selectedPiste,
                 )
             },
             onRelease = { map ->
@@ -729,6 +763,8 @@ fun SkiTrackMap(
     live: Boolean,
     hint: String?,
     modifier: Modifier = Modifier,
+    onMapTap: (Double, Double) -> Unit = { _, _ -> },
+    selectedPiste: List<SkiGeoPoint> = emptyList(),
 ) {
     val context = LocalContext.current
     var fullscreen by remember { mutableStateOf(false) }
@@ -771,6 +807,8 @@ fun SkiTrackMap(
                     follow = follow,
                     onFollowChange = { follow = it },
                     here = here,
+                    onMapTap = onMapTap,
+                    selectedPiste = selectedPiste,
                     modifier = Modifier.fillMaxSize(),
                 )
             }
@@ -786,6 +824,8 @@ fun SkiTrackMap(
         follow = follow,
         onFollowChange = { follow = it },
         here = here,
+        onMapTap = onMapTap,
+        selectedPiste = selectedPiste,
         modifier = modifier,
     )
 }
