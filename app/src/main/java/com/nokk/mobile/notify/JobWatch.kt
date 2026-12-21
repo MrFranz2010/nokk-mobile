@@ -1,12 +1,7 @@
 package com.nokk.mobile.notify
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -22,7 +17,6 @@ import com.nokk.mobile.data.detectJobChanges
 import com.nokk.mobile.data.jobSnapshot
 import java.util.concurrent.TimeUnit
 
-private const val CHANNEL_ID = "nokk_jobs"
 private const val WORK_NAME = "nokk_job_watch"
 
 /**
@@ -62,20 +56,9 @@ class JobWatchWorker(appContext: Context, params: WorkerParameters) :
 
     private fun post(change: JobChange) {
         val context = applicationContext
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            "Lavori e bot",
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = "Pipeline finite, errori dei bot" }
-        manager.createNotificationChannel(channel)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        if (!canNotify(context)) return
+        val manager = ensureJobsChannel(context) ?: return
+        val notification = NotificationCompat.Builder(context, JOBS_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentTitle(change.title)
             .setContentText(change.text)

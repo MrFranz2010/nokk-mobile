@@ -814,6 +814,8 @@ class NokkClient(private val prefs: NokkPrefs) {
         messages: List<ChatMessage>,
         botId: String?,
         onPartial: suspend (String) -> Unit,
+        onApproval: (suspend (ApprovalRequest) -> Unit)? = null,
+        onApprovalGone: (suspend (ApprovalRequest) -> Unit)? = null,
     ): ChatOutcome {
         val base = normaliseBaseUrl(baseUrl)
         val array = JSONArray()
@@ -840,6 +842,7 @@ class NokkClient(private val prefs: NokkPrefs) {
         if (jobId.isEmpty()) return ChatOutcome(error = "Il server non ha restituito l'attività.")
         val deadline = System.currentTimeMillis() + 5 * 60 * 1000
         var lastPartial = ""
+        var pendingApproval: ApprovalRequest? = null
         while (System.currentTimeMillis() < deadline) {
             delay(450)
             val poll = Request.Builder()
@@ -859,16 +862,84 @@ class NokkClient(private val prefs: NokkPrefs) {
                 lastPartial = partial
                 onPartial(partial)
             }
-            when (job.optString("status")) {
+            val status = job.optString("status")
+            if (status == "awaiting_approval") {
+                // Il comando aspetta il via libera: si continua a interrogare il
+                // job, che riparte appena il telefono (o un altro client) decide.
+                val request = parseApprovalRequest(jobId, job)
+                if (request != null && request.actionId != pendingApproval?.actionId) {
+                    pendingApproval = request
+                    onApproval?.invoke(request)
+                }
+            } else if (pendingApproval != null) {
+                val resolved = pendingApproval
+                pendingApproval = null
+                onApprovalGone?.invoke(resolved)
+            }
+            when (status) {
                 "complete" -> return ChatOutcome(reply = job.optString("reply"))
                 "failed" -> return ChatOutcome(
                     error = job.optString("error").ifBlank { "La richiesta non è riuscita." },
                 )
-                "awaiting_approval" -> return ChatOutcome(
-                    error = "Serve un'approvazione dal computer: apri NOKK sul desktop per confermare il comando.",
-                )
             }
         }
         return ChatOutcome(error = "Nessuna risposta dopo 5 minuti.")
+    }
+
+    /**
+     * Elenco dei job in attesa di approvazione, con il dettaglio del comando.
+     * `GET /api/jobs` dà solo lo stato: il comando sta in `GET /api/jobs/{id}`.
+     */
+    suspend fun pendingApprovals(baseUrl: String): List<ApprovalRequest> {
+        val base = normaliseBaseUrl(baseUrl)
+        val listRequest = Request.Builder()
+            .url("$base/api/jobs")
+            .header("Accept", "application/json")
+            .build()
+        val (code, payload) = call(listRequest)
+        if (code == 401) throw SessionExpired()
+        if (code !in 200..299) {
+            throw IllegalStateException(
+                payload.optString("error").ifBlank { "Attività non disponibili (codice $code)." },
+            )
+        }
+        val result = mutableListOf<ApprovalRequest>()
+        for (jobId in pendingApprovalJobIds(payload)) {
+            val detailRequest = Request.Builder()
+                .url("$base/api/jobs/$jobId")
+                .header("Accept", "application/json")
+                .build()
+            val detailResult = runCatching { call(detailRequest) }.getOrNull() ?: continue
+            val (detailCode, detail) = detailResult
+            if (detailCode == 401) throw SessionExpired()
+            if (detailCode !in 200..299) continue
+            parseApprovalRequest(jobId, detail)?.let { result.add(it) }
+        }
+        return result
+    }
+
+    /** Approva o rifiuta il comando di un job: `POST /api/jobs/{id}/approval`. */
+    suspend fun respondApproval(
+        baseUrl: String,
+        jobId: String,
+        actionId: String,
+        approved: Boolean,
+    ): ApprovalResult {
+        val base = normaliseBaseUrl(baseUrl)
+        val body = JSONObject()
+            .put("action_id", actionId)
+            .put("approved", approved)
+            .toString()
+        val request = Request.Builder()
+            .url("$base/api/jobs/$jobId/approval")
+            .header("Accept", "application/json")
+            .post(body.toRequestBody(jsonType))
+            .build()
+        val result = runCatching { call(request) }.getOrElse {
+            return ApprovalResult.Failed(APPROVAL_NETWORK_ERROR)
+        }
+        val (code, payload) = result
+        if (code == 401) throw SessionExpired()
+        return readApprovalResponse(code, payload, approved)
     }
 }

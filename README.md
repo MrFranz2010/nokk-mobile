@@ -29,6 +29,7 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   aggiorna ogni 6 secondi, come nel pannello web.
 - **Sci**: sezione per registrare l'uscita con il pulsante grande *Avvia* / *Ferma*. Durante la registrazione un servizio in primo piano con notifica fissa continua anche a schermo spento e legge la posizione GPS (distanza, velocità attuale e massima, quota, dislivello in discesa e in salita) e il barometro, se il telefono ce l'ha, per una quota più stabile. I calcoli scartano i punti GPS imprecisi o troppo vicini, contano km totali, tempo in movimento, velocità media e massima, dislivello in discesa, discese stimate e salvano la traccia. Lo storico resta sul telefono (data, km, dislivello, durata, mappa con il percorso, eliminazione con conferma). La sezione ha una mappa con le piste da sci (OpenSnowMap sopra OpenStreetMap): durante la registrazione segue il GPS e disegna il percorso in diretta (rosa il percorso, verde la partenza, rosso l'arrivo, blu la posizione attuale, pulsante *Ricentra* se sposti la mappa); nello storico *Mostra traccia* apre la mappa con l'uscita già inquadrata. Le tessere della mappa si scaricano con la rete e restano in cache; senza rete la traccia si vede lo stesso. Crediti: mappa © OpenStreetMap, piste © OpenSnowMap (CC-BY-SA).
 - **Voce in cuffia (hey nokk)**: solo mentre la registrazione Sci è in corso puoi dire «hey nokk», fare una domanda e sentire la risposta ad alta voce nelle cuffie. La parola di attivazione usa Vosk con il modello italiano piccolo (circa 50 MB), scaricato una volta dalla sezione Sci: dopo il download funziona **senza rete**. L'ascolto è attivo solo durante lo Sci, così non consuma batteria sempre; l'interruttore è in *Impostazioni → Voce in cuffia (hey nokk)*. La domanda viene riconosciuta con il riconoscimento vocale di Android. Alternativa sempre disponibile: il pulsante *Ascolta* nella notifica fissa e una pressione del tasto play/pausa delle cuffie avviano l'ascolto come se avessi detto «hey nokk». Quando parte l'ascolto la musica va in pausa (tasto multimedia; se l'app musicale non si ferma, il volume viene abbassato solo per la risposta con il focus audio temporaneo) e riparte da sola dopo la risposta; senza musica non succede nulla. La risposta usa la sintesi vocale italiana di Android sul volume dei media; se è lunga legge l'inizio e un riassunto breve dei dati sci di oggi, mentre il testo intero resta nella chat. Durante la risposta la parola di attivazione è spenta. Per la domanda l'audio prova a usare il microfono delle cuffie Bluetooth (SCO) e poi torna normale.
+- **Approvazioni dal telefono**: quando un comando di NOKK aspetta il via libera, in chat compare la richiesta con il dettaglio del comando, la cartella di lavoro e i pulsanti *Approva* e *Rifiuta*. La chiamata è la stessa di NOKK CLI e del web: `POST /api/jobs/{id}/approval` con `{"action_id": ..., "approved": true|false}`. Dopo la scelta la scheda si aggiorna subito con l'esito (*Approvato da telefono* / *Rifiutato da telefono*) e la chat continua a mostrare l'avanzamento fino alla risposta. Se manca la rete o il server è spento, o se la richiesta è già stata decisa da un altro dispositivo o è scaduta, l'app mostra un messaggio in italiano e non si chiude; con un errore di rete si può riprovare. La schermata *Occhio* ha la sezione *Approvazioni in attesa* con il comando e i pulsanti accanto (dati da `GET /api/jobs` e `GET /api/jobs/{id}`). Se l'app è aperta in background arriva un avviso locale sul canale già usato da lavori e bot; il tocco apre direttamente la chat della richiesta. Le schede di approvazione restano solo sul telefono e non vengono sincronizzate con il server.
 - **Dati sci nella chat**: con l'interruttore *Impostazioni → Dati sci nella chat* attivo, ogni messaggio inviato a NOKK porta in coda un riassunto compatto dei dati sci di oggi e dell'ultima uscita (per esempio «Dati sci di oggi: 12,4 km, dislivello in discesa 1850 m, ...»); il testo mostrato nella chat non cambia, il server resta quello di sempre. Senza uscite non si aggiunge nulla.
 - **Occhio**: una schermata di riepilogo con tutto ciò che richiede
   attenzione: pipeline in corso, in attesa di scelta o in errore, bot che
@@ -87,8 +88,8 @@ desktop (`main`) e hosting (`copilot/supabase-config-storage`).
   Il testo arriva già scritto nella chat, non viene inviato da solo.
 - **Scorciatoie**: pressione prolungata sull'icona per *Nuova chat*, *Bot*,
   *Pipeline* e *Occhio*.
-- **Deep link**: `nokk://chat?text=...`, `nokk://bots`, `nokk://bots?new=1`,
-  `nokk://pipeline`, `nokk://eye`, `nokk://ski`.
+- **Deep link**: `nokk://chat?text=...`, `nokk://chat?id=<chat>`, `nokk://bots`,
+  `nokk://bots?new=1`, `nokk://pipeline`, `nokk://eye`, `nokk://ski`.
 - **Sessione**: login con nome utente e password; sul telefono resta solo il
   cookie di sessione, mai la password.
 
@@ -187,8 +188,11 @@ o l'approvazione di un comando.
 ## Struttura
 
 - `app/src/main/java/com/nokk/mobile/data/` — preferenze, client HTTP
-  (`/api/login`, `/api/bots`, `/api/chat` + `/api/jobs/{id}`) e aggiornamenti
+  (`/api/login`, `/api/bots`, `/api/chat` + `/api/jobs/{id}`, approvazioni
+  `/api/jobs/{id}/approval`), approvazioni (`Approval.kt`) e aggiornamenti
   (`Updater.kt`).
+- `app/src/main/java/com/nokk/mobile/notify/ApprovalNotify.kt` — avviso locale
+  per le richieste di approvazione, sullo stesso canale di lavori e bot.
 - `.github/workflows/android.yml` — test, build e pubblicazione dell'APK sui
   tag `mobile-v*`.
 - `app/src/main/java/com/nokk/mobile/ui/` — schermate Compose.
@@ -211,8 +215,13 @@ o l'approvazione di un comando.
 
 ## Limiti noti
 
-- I comandi che richiedono approvazione si fermano: l'approvazione resta sul
-  computer, l'app mostra il motivo. Non c'è ancora un pulsante di approvazione.
+- L'avviso di una nuova richiesta di approvazione arriva solo con l'app ancora
+  viva in background (il job viene interrogato dalla chat, oppure l'elenco è in
+  *Occhio*). Con l'app chiusa o per job nati dal web senza chat sul telefono
+  serve una notifica push (Firebase), che oggi non c'è: il server tiene una
+  richiesta in attesa per 120 secondi e poi la considera scaduta.
+- Le schede di approvazione sono salvate solo sul telefono: il web e gli altri
+  dispositivi vedono il comando nella chat ma non la scheda con l'esito.
 - Gli avvisi nativi sono controlli periodici (ogni 15 minuti, minimo di
   Android): non sono push istantanee. Per quello servirebbe FCM con un
   progetto Firebase.

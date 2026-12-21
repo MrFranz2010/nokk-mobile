@@ -9,7 +9,9 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
 ## Struttura
 
 - `app/src/main/java/com/nokk/mobile/` — activity, view model, schermate Compose.
-- `app/src/main/java/com/nokk/mobile/data/` — preferenze, client HTTP, sincronizzazione chat.
+- `app/src/main/java/com/nokk/mobile/data/` — preferenze, client HTTP, sincronizzazione chat,
+  approvazioni dei comandi (`Approval.kt`: richiesta, scheda in chat, esiti,
+  errori; rotta `POST /api/jobs/{id}/approval` come NOKK CLI e web).
 - `app/src/main/java/com/nokk/mobile/widget/` — widget Glance.
 - `app/src/main/java/com/nokk/mobile/notify/` — controllo periodico di
   pipeline e bot con WorkManager e notifiche.
@@ -17,7 +19,7 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
   `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
   `JobSnapshotTest`, `RemindersTest`, `PlannerCacheTest`, `SignatureCheckTest`,
   `UpdateScheduleTest`, `SkiCalcTest`, `SkiMapCalcTest`, `SkiStoreTest`,
-  `VoiceAssistantTest`).
+  `ApprovalTest`, `VoiceAssistantTest`).
 - `app/src/main/java/com/nokk/mobile/voice/` — voce in cuffia: parola "hey nokk"
   offline con Vosk, stato (`VoiceAssistant`), TTS e musica (`VoiceSession`).
 - `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci (`SkiCalc`),

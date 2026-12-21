@@ -114,6 +114,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -122,8 +123,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nokk.mobile.ChatViewModel
 import com.nokk.mobile.UiState
+import com.nokk.mobile.data.APPROVAL_ROLE
+import com.nokk.mobile.data.ApprovalCard
 import com.nokk.mobile.data.ChatMessage
 import com.nokk.mobile.data.Conversation
+import com.nokk.mobile.data.approvalCardFromMessage
 import com.nokk.mobile.data.eyeSummary
 
 private val AccentGradient = listOf(Color(0xFF9A8CFF), Color(0xFF5FD3C4))
@@ -135,14 +139,20 @@ fun NokkApp(viewModel: ChatViewModel) {
         LoginScreen(state, onLogin = viewModel::login)
         return
     }
-    val attention = remember(state.plannerEvents, state.plannerTasks, state.pipelines, state.bots) {
+    val attention = remember(
+        state.plannerEvents,
+        state.plannerTasks,
+        state.pipelines,
+        state.bots,
+        state.pendingApprovals,
+    ) {
         eyeSummary(
             events = state.plannerEvents,
             tasks = state.plannerTasks,
             pipelines = state.pipelines,
             bots = state.bots,
             today = java.time.LocalDate.now().toString(),
-        ).attentionCount
+        ).attentionCount + state.pendingApprovals.size
     }
     Scaffold(
         modifier = Modifier.imePadding(),
@@ -487,6 +497,9 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
             },
         )
     }
+    val pendingApproval = state.messages.lastOrNull { it.role == APPROVAL_ROLE }
+        ?.let { approvalCardFromMessage(it) }
+        ?.takeIf { it.pending }
     val appContext = LocalContext.current
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
@@ -596,13 +609,27 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
             if (state.messages.isEmpty() && !state.sending) {
                 item { ChatIntro(onSuggestion = viewModel::setDraft) }
             }
-            items(state.messages) { message -> MessageBubble(message) }
+            items(state.messages) { message ->
+                if (message.role == APPROVAL_ROLE) {
+                    ApprovalBubble(
+                        message = message,
+                        busyIds = state.approvalBusy,
+                        onDecision = { card, approved ->
+                            viewModel.respondApproval(state.activeChatId, card.request, approved)
+                        },
+                    )
+                } else {
+                    MessageBubble(message)
+                }
+            }
             if (state.sending) {
                 item {
                     MessageBubble(
                         ChatMessage(
                             role = "assistant",
-                            content = state.streaming.ifBlank { "Sto pensando…" },
+                            content = state.streaming.ifBlank {
+                                if (pendingApproval != null) "In attesa di approvazione…" else "Sto pensando…"
+                            },
                         ),
                     )
                 }
@@ -781,11 +808,132 @@ private fun MessageBubble(message: ChatMessage) {
     }
 }
 
+/** Scheda di approvazione in chat: dettaglio del comando, Approva e Rifiuta, esito. */
+@Composable
+private fun ApprovalBubble(
+    message: ChatMessage,
+    busyIds: Set<String>,
+    onDecision: (ApprovalCard, Boolean) -> Unit,
+) {
+    val card = approvalCardFromMessage(message)
+    if (card == null) {
+        MessageBubble(message)
+        return
+    }
+    val busy = card.actionId in busyIds
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("N", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.width(8.dp))
+        Surface(
+            color = if (card.pending) {
+                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(
+                topStart = 6.dp,
+                topEnd = 20.dp,
+                bottomStart = 20.dp,
+                bottomEnd = 20.dp,
+            ),
+            modifier = Modifier.widthIn(max = 340.dp).fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                Text(
+                    if (card.pending) "NOKK chiede di eseguire un comando" else card.outcomeLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    SelectionContainer {
+                        Text(
+                            card.command.ifBlank { "Comando non indicato" },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                if (card.workspace.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Cartella di lavoro: ${card.workspace}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (card.pending) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Controlla il comando: verrà eseguito sul computer con i tuoi permessi.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (card.note.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        card.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (card.pending) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
+                if (card.pending) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedButton(
+                            onClick = { onDecision(card, false) },
+                            enabled = !busy,
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text("Rifiuta") }
+                        Button(
+                            onClick = { onDecision(card, true) },
+                            enabled = !busy,
+                            shape = RoundedCornerShape(12.dp),
+                        ) { Text(if (busy) "Invio…" else "Approva") }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Testo leggibile di una conversazione, per condividerla da qualsiasi app. */
 private fun shareConversation(context: android.content.Context, chat: Conversation) {
     val text = buildString {
         append(chat.title).append("\n\n")
         for (message in chat.messages) {
+            if (message.role == APPROVAL_ROLE) {
+                val card = approvalCardFromMessage(message) ?: continue
+                append("NOKK (").append(card.outcomeLabel.lowercase()).append("): ")
+                append(card.command).append("\n\n")
+                continue
+            }
             append(if (message.role == "user") "Tu: " else "NOKK: ")
             append(message.content).append("\n\n")
         }

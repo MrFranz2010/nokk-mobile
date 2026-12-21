@@ -4,8 +4,20 @@ import android.app.Application
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nokk.mobile.data.APPROVAL_APPROVED
+import com.nokk.mobile.data.APPROVAL_CLOSED
+import com.nokk.mobile.data.APPROVAL_MISSING_MESSAGE
+import com.nokk.mobile.data.APPROVAL_NETWORK_ERROR
+import com.nokk.mobile.data.APPROVAL_REJECTED
+import com.nokk.mobile.data.APPROVAL_STALE_MESSAGE
 import com.nokk.mobile.data.AppRelease
+import com.nokk.mobile.data.ApprovalCard
+import com.nokk.mobile.data.ApprovalRequest
+import com.nokk.mobile.data.ApprovalResult
 import com.nokk.mobile.data.Bot
+import com.nokk.mobile.data.approvalCardFromMessage
+import com.nokk.mobile.data.approvalMessage
+import com.nokk.mobile.data.decidedNote
 import com.nokk.mobile.data.BotTemplate
 import com.nokk.mobile.data.isNewerVersion
 import com.nokk.mobile.data.shouldCheckUpdates
@@ -37,6 +49,8 @@ import com.nokk.mobile.ui.archiveSignatureDigests
 import com.nokk.mobile.ui.installedSignatureDigests
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.skiChatContext
+import com.nokk.mobile.notify.cancelApprovalNotification
+import com.nokk.mobile.notify.notifyApproval
 import com.nokk.mobile.notify.scheduleJobWatch
 import com.nokk.mobile.notify.stopJobWatch
 import com.nokk.mobile.widget.BotsWidget
@@ -117,6 +131,10 @@ data class UiState(
     val skiOutings: List<SkiOuting> = emptyList(),
     val skiAttachContext: Boolean = true,
     val voiceAssistant: Boolean = true,
+    val pendingApprovals: List<ApprovalRequest> = emptyList(),
+    val approvalBusy: Set<String> = emptySet(),
+    val approvalNotice: String? = null,
+    val approvalError: String? = null,
 ) {
     val activeConversation: Conversation?
         get() = conversations.firstOrNull { it.id == activeChatId }
@@ -137,6 +155,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val client = application.client
     private val updater = application.updater
     private val skiStore = application.skiStore
+
+    /** Vero con l'app in primo piano: in background arrivano gli avvisi locali. */
+    private var appInForeground = true
+
+    fun setAppForeground(active: Boolean) {
+        appInForeground = active
+    }
 
     private val _state = MutableStateFlow(
         UiState(
@@ -1170,9 +1195,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     baseUrl = prefs.baseUrl,
                     messages = outgoingMessages(history),
                     botId = current.selectedBot?.id,
-                ) { partial ->
-                    _state.update { it.copy(streaming = partial) }
-                }
+                    onPartial = { partial -> _state.update { it.copy(streaming = partial) } },
+                    onApproval = { request -> showApproval(chatId, request) },
+                    onApprovalGone = { request -> closeApproval(chatId, request) },
+                )
                 if (outcome.error != null) {
                     _state.update { it.copy(sending = false, streaming = "", error = outcome.error) }
                 } else {
@@ -1263,9 +1289,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val base = prefs.baseUrl.ifBlank { current.baseUrl }
         viewModelScope.launch {
             try {
-                val outcome = client.chat(base, outgoingMessages(chat.messages), botId = null) { partial ->
-                    _state.update { it.copy(streaming = partial) }
-                }
+                val outcome = client.chat(
+                    baseUrl = base,
+                    messages = outgoingMessages(chat.messages),
+                    botId = null,
+                    onPartial = { partial -> _state.update { it.copy(streaming = partial) } },
+                    onApproval = { request -> showApproval(chat.id, request) },
+                    onApprovalGone = { request -> closeApproval(chat.id, request) },
+                )
                 val rest = removePending(items, first)
                 prefs.outbox = encodeOutbox(rest)
                 if (outcome.error != null) {
@@ -1401,9 +1432,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     baseUrl = prefs.baseUrl,
                     messages = outgoingMessages(history),
                     botId = current.selectedBot?.id,
-                ) { partial ->
-                    _state.update { it.copy(streaming = partial) }
-                }
+                    onPartial = { partial -> _state.update { it.copy(streaming = partial) } },
+                    onApproval = { request -> showApproval(chatId, request) },
+                    onApprovalGone = { request -> closeApproval(chatId, request) },
+                )
                 if (outcome.error != null) {
                     _state.update { it.copy(sending = false, streaming = "", error = outcome.error) }
                     callback(null)
@@ -1440,6 +1472,174 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 callback(null)
             }
         }
+    }
+
+    /**
+     * Registra nella chat la richiesta di approvazione. Se l'app è in
+     * background manda un avviso locale: il tocco apre questa chat.
+     */
+    private fun showApproval(chatId: String, request: ApprovalRequest) {
+        val current = _state.value
+        val chat = current.conversations.firstOrNull { it.id == chatId }
+        val already = chat?.messages?.any { message ->
+            approvalCardFromMessage(message)?.actionId == request.actionId
+        } == true
+        if (chat != null && !already) {
+            val updated = current.conversations.map { conversation ->
+                if (conversation.id == chatId) {
+                    conversation.copy(
+                        messages = conversation.messages + approvalMessage(ApprovalCard(request)),
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                } else {
+                    conversation
+                }
+            }
+            persistConversations(updated, current.activeChatId)
+            _state.update { it.copy(conversations = updated) }
+        }
+        _state.update { state ->
+            if (state.pendingApprovals.any { it.actionId == request.actionId }) state
+            else state.copy(pendingApprovals = state.pendingApprovals + request)
+        }
+        if (!appInForeground) notifyApproval(application, chatId, ApprovalCard(request))
+    }
+
+    /** Il job non è più in attesa e nessuno l'ha deciso dal telefono: la scheda si chiude. */
+    private fun closeApproval(chatId: String, request: ApprovalRequest) {
+        updateApprovalCard(chatId, request.actionId) { card ->
+            if (card.pending) card.copy(state = APPROVAL_CLOSED, note = APPROVAL_STALE_MESSAGE) else card
+        }
+        _state.update { state ->
+            state.copy(pendingApprovals = state.pendingApprovals.filterNot { it.actionId == request.actionId })
+        }
+    }
+
+    /** Sostituisce una scheda di approvazione nella chat, se è cambiata. */
+    private fun updateApprovalCard(chatId: String, actionId: String, transform: (ApprovalCard) -> ApprovalCard) {
+        val current = _state.value
+        var changed = false
+        val updated = current.conversations.map { conversation ->
+            if (conversation.id != chatId) return@map conversation
+            var cardChanged = false
+            val messages = conversation.messages.map { message ->
+                val card = approvalCardFromMessage(message)
+                if (card == null || card.actionId != actionId) return@map message
+                val next = transform(card)
+                if (next == card) return@map message
+                cardChanged = true
+                approvalMessage(next)
+            }
+            if (!cardChanged) return@map conversation
+            changed = true
+            conversation.copy(messages = messages)
+        }
+        if (changed) {
+            persistConversations(updated, current.activeChatId)
+            _state.update { it.copy(conversations = updated) }
+        }
+    }
+
+    /** Approva o rifiuta un comando: dalla scheda in chat o dall'elenco in Occhio. */
+    fun respondApproval(chatId: String?, request: ApprovalRequest, approved: Boolean) {
+        val key = request.actionId
+        if (key in _state.value.approvalBusy) return
+        _state.update {
+            it.copy(approvalBusy = it.approvalBusy + key, approvalError = null, approvalNotice = null)
+        }
+        cancelApprovalNotification(application, key)
+        viewModelScope.launch {
+            val base = prefs.baseUrl.ifBlank { _state.value.baseUrl }
+            val result = try {
+                client.respondApproval(base, request.jobId, request.actionId, approved)
+            } catch (expired: SessionExpired) {
+                _state.update { it.copy(approvalBusy = it.approvalBusy - key) }
+                expireSession()
+                return@launch
+            } catch (_: Exception) {
+                ApprovalResult.Failed(APPROVAL_NETWORK_ERROR)
+            }
+            settleApproval(chatId, request, approved, result)
+        }
+    }
+
+    private fun settleApproval(
+        chatId: String?,
+        request: ApprovalRequest,
+        approved: Boolean,
+        result: ApprovalResult,
+    ) {
+        val key = request.actionId
+        when (result) {
+            is ApprovalResult.Sent -> {
+                if (chatId != null) {
+                    updateApprovalCard(chatId, key) { card ->
+                        card.copy(
+                            state = if (approved) APPROVAL_APPROVED else APPROVAL_REJECTED,
+                            note = decidedNote(approved),
+                        )
+                    }
+                }
+                _state.update { state ->
+                    state.copy(
+                        approvalBusy = state.approvalBusy - key,
+                        pendingApprovals = state.pendingApprovals.filterNot { it.actionId == key },
+                        approvalNotice = if (approved) {
+                            "Approvato da telefono: il comando è in esecuzione."
+                        } else {
+                            "Rifiutato da telefono: il comando non è stato eseguito."
+                        },
+                        approvalError = null,
+                    )
+                }
+            }
+            ApprovalResult.Stale, ApprovalResult.Missing -> {
+                val note = if (result == ApprovalResult.Missing) {
+                    APPROVAL_MISSING_MESSAGE
+                } else {
+                    APPROVAL_STALE_MESSAGE
+                }
+                if (chatId != null) {
+                    updateApprovalCard(chatId, key) { card ->
+                        if (card.pending) card.copy(state = APPROVAL_CLOSED, note = note) else card
+                    }
+                }
+                _state.update { state ->
+                    state.copy(
+                        approvalBusy = state.approvalBusy - key,
+                        pendingApprovals = state.pendingApprovals.filterNot { it.actionId == key },
+                        approvalNotice = null,
+                        approvalError = note,
+                    )
+                }
+            }
+            is ApprovalResult.Failed -> {
+                if (chatId != null) {
+                    updateApprovalCard(chatId, key) { card ->
+                        if (card.pending) card.copy(note = result.message) else card
+                    }
+                }
+                _state.update { state ->
+                    state.copy(
+                        approvalBusy = state.approvalBusy - key,
+                        approvalNotice = null,
+                        approvalError = if (chatId == null) result.message else null,
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissApprovalNotice() {
+        _state.update { it.copy(approvalNotice = null, approvalError = null) }
+    }
+
+    /** Apre una chat da un avviso, anche se un'altra risposta è in corso. */
+    fun openChat(id: String) {
+        val current = _state.value
+        if (id.isBlank() || current.conversations.none { it.id == id }) return
+        commitConversations(current.conversations, id)
+        _state.update { it.copy(tab = TAB_CHAT, error = null) }
     }
 
     /** Accende o spegne gli avvisi di pipeline e bot. */
@@ -1490,6 +1690,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 val pipelines = client.pipelines(base)
                 cachePipeline(pipelines)
                 _state.update { it.copy(pipelines = pipelines) }
+            } catch (expired: SessionExpired) {
+                expireSession()
+                return@launch
+            } catch (_: Exception) {
+                problems++
+            }
+            try {
+                val approvals = client.pendingApprovals(base)
+                _state.update { it.copy(pendingApprovals = approvals) }
             } catch (expired: SessionExpired) {
                 expireSession()
                 return@launch

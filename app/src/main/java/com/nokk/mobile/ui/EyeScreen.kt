@@ -2,6 +2,8 @@ package com.nokk.mobile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,8 +21,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,11 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nokk.mobile.ChatViewModel
 import com.nokk.mobile.UiState
+import com.nokk.mobile.data.ApprovalRequest
 import com.nokk.mobile.data.EyeSummary
 import com.nokk.mobile.data.eyeSummary
 import com.nokk.mobile.data.pipelineLabel
@@ -89,12 +96,39 @@ fun EyeScreen(state: UiState, viewModel: ChatViewModel) {
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
+        state.approvalNotice?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
+        state.approvalError?.let { message ->
+            Text(
+                message,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+        }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item { HealthCard(summary) }
+            if (state.pendingApprovals.isNotEmpty()) {
+                item { SectionTitle("Approvazioni in attesa") }
+                items(state.pendingApprovals, key = { it.actionId }) { request ->
+                    ApprovalRow(
+                        request = request,
+                        busy = request.actionId in state.approvalBusy,
+                        onApprove = { viewModel.respondApproval(null, request, true) },
+                        onReject = { viewModel.respondApproval(null, request, false) },
+                    )
+                }
+            }
             if (summary.runningPipelines.isNotEmpty() || summary.waitingPipelines.isNotEmpty() ||
                 summary.failingPipelines.isNotEmpty()
             ) {
@@ -200,6 +234,72 @@ fun EyeScreen(state: UiState, viewModel: ChatViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                 )
+            }
+        }
+    }
+}
+
+/** Comando in attesa di approvazione, con i pulsanti per deciderlo dal telefono. */
+@Composable
+private fun ApprovalRow(
+    request: ApprovalRequest,
+    busy: Boolean,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Text(
+                "NOKK chiede di eseguire un comando",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    request.command.ifBlank { "Comando non indicato" },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+            }
+            if (request.workspace.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Cartella di lavoro: ${request.workspace}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = onReject,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("Rifiuta") }
+                Button(
+                    onClick = onApprove,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text(if (busy) "Invio…" else "Approva") }
             }
         }
     }

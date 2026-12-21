@@ -60,6 +60,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.setAppForeground(true)
+    }
+
+    override fun onStop() {
+        viewModel.setAppForeground(false)
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         // Allinea la cronologia con il server quando si torna sull'app.
@@ -115,6 +125,9 @@ class MainActivity : ComponentActivity() {
                     "ski", "sci" -> viewModel.setTab(ChatViewModel.TAB_SCI)
                     "chat" -> {
                         viewModel.setTab(ChatViewModel.TAB_CHAT)
+                        // Da un avviso di approvazione: apre direttamente quella chat.
+                        val chatId = uri.getQueryParameter("id").orEmpty()
+                        if (chatId.isNotBlank()) viewModel.openChat(chatId)
                         val text = uri.getQueryParameter("text").orEmpty()
                         if (text.isNotBlank()) viewModel.prefill(text)
                         if (uri.getQueryParameter("focus") == "1") viewModel.openQuickAsk()
