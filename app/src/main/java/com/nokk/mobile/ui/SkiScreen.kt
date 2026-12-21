@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,11 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -334,6 +330,50 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
             )
         }
 
+        SkiCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Mappa", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    when {
+                        live.recording && live.points.isEmpty() -> "Cerco il GPS…"
+                        live.recording -> "Percorso in diretta"
+                        else -> "Piste e percorso"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            key(live.recording) {
+                SkiTrackMap(
+                    points = live.points,
+                    live = true,
+                    hint = when {
+                        live.recording && live.points.isEmpty() -> "Cerco il segnale GPS…"
+                        !live.recording && live.points.isEmpty() -> "Premi Avvia: la mappa segue il GPS e disegna il percorso."
+                        else -> null
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(240.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Percorso in rosa, partenza verde, arrivo rosso, posizione attuale blu. " +
+                    "Le piste da sci sono le linee colorate della mappa.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                "Mappa © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         val stats = live.stats
         SkiCard {
             Text(
@@ -579,50 +619,27 @@ private fun OutingCard(
             }
         }
         if (expanded) {
-            TrackView(outing)
+            Spacer(Modifier.height(4.dp))
+            if (outing.points.size < 2) {
+                Text("Traccia non disponibile.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                SkiTrackMap(
+                    points = outing.points,
+                    live = false,
+                    hint = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(220.dp)
+                        .clip(RoundedCornerShape(14.dp)),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Mappa © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-    }
-}
-
-/** Traccia semplice: la linea dei punti GPS normalizzata in un riquadro. */
-@Composable
-private fun TrackView(outing: SkiOuting) {
-    val points = outing.points
-    val lineColor = MaterialTheme.colorScheme.primary
-    if (points.size < 2) {
-        Text("Traccia non disponibile.", style = MaterialTheme.typography.bodySmall)
-        return
-    }
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(150.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .padding(10.dp),
-    ) {
-        val minLat = points.minOf { it.lat }
-        val maxLat = points.maxOf { it.lat }
-        val minLon = points.minOf { it.lon }
-        val maxLon = points.maxOf { it.lon }
-        val latSpan = (maxLat - minLat).takeIf { it > 1e-7 } ?: 1e-7
-        val lonSpan = (maxLon - minLon).takeIf { it > 1e-7 } ?: 1e-7
-        val scale = minOf(size.width / lonSpan.toFloat(), size.height / latSpan.toFloat())
-        val offsetX = (size.width - (lonSpan * scale).toFloat()) / 2f
-        val offsetY = (size.height - (latSpan * scale).toFloat()) / 2f
-        fun project(lat: Double, lon: Double): Offset {
-            val x = offsetX + ((lon - minLon) * scale).toFloat()
-            val y = offsetY + ((maxLat - lat) * scale).toFloat()
-            return Offset(x, y)
-        }
-        val path = Path()
-        points.forEachIndexed { index, point ->
-            val pos = project(point.lat, point.lon)
-            if (index == 0) path.moveTo(pos.x, pos.y) else path.lineTo(pos.x, pos.y)
-        }
-        drawPath(path, color = lineColor, style = Stroke(width = 4f, cap = StrokeCap.Round))
-        drawCircle(Color(0xFF2E7D32), radius = 7f, center = project(points.first().lat, points.first().lon))
-        drawCircle(Color(0xFFE53935), radius = 7f, center = project(points.last().lat, points.last().lon))
     }
 }
 

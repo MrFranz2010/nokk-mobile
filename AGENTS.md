@@ -16,11 +16,17 @@ modificare l'API: l'app usa le rotte esistenti (`/api/login`, `/api/chats`,
 - `app/src/test/` — test unitari JVM (`ChatSyncTest`, `ProviderSettingsTest`,
   `UpdateVersionTest`, `OutboxTest`, `OverviewTest`, `SearchTest`,
   `JobSnapshotTest`, `RemindersTest`, `PlannerCacheTest`, `SignatureCheckTest`,
-  `UpdateScheduleTest`, `SkiCalcTest`, `SkiStoreTest`, `VoiceAssistantTest`).
+  `UpdateScheduleTest`, `SkiCalcTest`, `SkiMapCalcTest`, `SkiStoreTest`,
+  `VoiceAssistantTest`).
 - `app/src/main/java/com/nokk/mobile/voice/` — voce in cuffia: parola "hey nokk"
   offline con Vosk, stato (`VoiceAssistant`), TTS e musica (`VoiceSession`).
-- `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci (`SkiCalc`)
-  e servizio in primo piano (`SkiService`) con GPS e barometro.
+- `app/src/main/java/com/nokk/mobile/ski/` — calcoli dell'uscita sci (`SkiCalc`),
+  calcoli della mappa (`SkiMapCalc`) e servizio in primo piano (`SkiService`)
+  con GPS e barometro.
+- `app/src/main/java/com/nokk/mobile/ui/SkiMap.kt` — mappa della sezione Sci
+  (osmdroid): base OpenStreetMap, piste OpenSnowMap (CC-BY-SA) e traccia del
+  percorso. Le tessere si scaricano con la rete e restano in cache; non fare
+  download in blocco (vietato dalle politiche dei server delle tessere).
 - `signing/nokk-release.jks` — chiave di firma pubblica e stabile. Deve restare
   nel repository: senza una firma stabile Android rifiuta l'aggiornamento.
 
