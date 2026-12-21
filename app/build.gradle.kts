@@ -14,8 +14,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.16"
+        versionCode = 18
+        versionName = "1.17"
     }
 
     // Firma stabile e pubblica: ogni APK (locale o dalla CI) ha la stessa
@@ -82,8 +82,8 @@ dependencies {
     // Voce in cuffia: riconoscimento offline della parola "hey nokk" con Vosk.
     implementation("com.alphacephei:vosk-android:0.3.47@aar")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
-    // Mappa della sezione Sci: OpenStreetMap + piste OpenSnowMap.
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
+    // Mappa della sezione Sci: base vettoriale OpenFreeMap + piste OpenSnowMap.
+    implementation("org.maplibre.gl:android-sdk:11.13.5")
 
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")

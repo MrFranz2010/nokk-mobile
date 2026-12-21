@@ -377,14 +377,14 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
             }
             Spacer(Modifier.height(6.dp))
             Text(
-                "Tocca o pizzica la mappa, usa + e − per lo zoom e «Ingrandisci» per tutto lo schermo. " +
+                "Mappa vettoriale nitida a ogni zoom: tocca o pizzica, usa + e − e «Ingrandisci» per tutto lo schermo. " +
                     "Percorso in rosa, partenza verde, arrivo rosso, posizione attuale blu con alone e precisione. " +
-                    "Le piste da sci sono le linee colorate della mappa; con i temi scuri la mappa diventa scura.",
+                    "Le piste da sci sono le linee colorate, le cime hanno nome e quota; con i temi scuri la mappa diventa scura.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                "Mappa © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
+                "Mappa © OpenFreeMap · © OpenMapTiles · dati © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -793,7 +793,7 @@ private fun OutingCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Mappa © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
+                    "Mappa © OpenFreeMap · © OpenMapTiles · dati © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

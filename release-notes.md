@@ -1,3 +1,14 @@
+NOKK Mobile 1.17
+
+Mappa Sci più nitida e dettagliata:
+
+- Base vettoriale: la mappa della sezione Sci e dello storico ora usa MapLibre con gli stili OpenFreeMap (dati OpenMapTiles e OpenStreetMap). È vettoriale, quindi resta nitida a ogni zoom e su ogni schermo, invece di ingrandire tessere a bassa risoluzione; si può ingrandire fino allo zoom 19.
+- Tema scuro nativo: con i temi scuri l'app usa lo stile scuro di OpenFreeMap al posto del filtro colore; con il tema chiaro usa lo stile chiaro.
+- Più dettagli in montagna: le cime mostrano nome e quota; restano le piste da sci OpenSnowMap (linee colorate), il percorso rosa con bordo bianco e ombra, partenza verde, arrivo rosso, pallino blu con alone e cerchio di precisione.
+- Funzioni invariate: trascinamento e pizzico, pulsanti + e −, «Ricentra», «Ingrandisci» a schermo intero, posizione visibile prima di Avvia. Senza rete restano visibili traccia e marker, non la mappa di base. Crediti: mappa © OpenFreeMap · © OpenMapTiles · dati © OpenStreetMap, piste © OpenSnowMap (CC-BY-SA).
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.16
 
 Mappa Sci più grande, più chiara e comoda:

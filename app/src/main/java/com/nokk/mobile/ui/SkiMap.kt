@@ -3,15 +3,9 @@ package com.nokk.mobile.ui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Color as AndroidColor
-import android.graphics.ColorFilter
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.Paint
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.location.LocationManager
 import android.view.Gravity
+import android.view.MotionEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,38 +38,58 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nokk.mobile.BuildConfig
 import com.nokk.mobile.ski.SkiBox
 import com.nokk.mobile.ski.SkiMapCalc
 import com.nokk.mobile.ski.SkiPoint
 import kotlinx.coroutines.delay
-import org.osmdroid.config.Configuration
-import org.osmdroid.events.MapListener
-import org.osmdroid.events.ScrollEvent
-import org.osmdroid.events.ZoomEvent
-import org.osmdroid.tileprovider.MapTileProviderBasic
-import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
-import org.osmdroid.tileprovider.tilesource.TileSourcePolicy
-import org.osmdroid.util.BoundingBox
-import org.osmdroid.util.GeoPoint
-import org.osmdroid.util.MapTileIndex
-import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polygon
-import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.views.overlay.TilesOverlay
-import java.io.File
+import okhttp3.OkHttpClient
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.module.http.HttpRequestUtil
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.FillLayer
+import org.maplibre.android.style.layers.Layer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.RasterLayer
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.RasterSource
+import org.maplibre.android.style.sources.TileSet
+import org.maplibre.geojson.Feature
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
+import org.maplibre.geojson.Point
+import org.maplibre.geojson.Polygon
+import java.util.concurrent.TimeUnit
 
-private const val TRACK_COLOR = 0xFFD500F9.toInt()
-private const val TRACK_CASING = 0xE6FFFFFF.toInt()
-private const val TRACK_SHADOW = 0x99000000.toInt()
-private const val START_COLOR = 0xFF2E7D32.toInt()
-private const val END_COLOR = 0xFFE53935.toInt()
-private const val HERE_COLOR = 0xFF1E88E5.toInt()
-private const val HERE_HALO = 0x331E88E5
-private const val ACCURACY_FILL = 0x241E88E5
-private const val ACCURACY_STROKE = 0x661E88E5
+private const val TRACK_COLOR = "#D500F9"
+private const val TRACK_CASING = "#FFFFFF"
+private const val TRACK_SHADOW = "#000000"
+private const val START_COLOR = "#2E7D32"
+private const val END_COLOR = "#E53935"
+private const val HERE_COLOR = "#1E88E5"
+private const val ACCURACY_FILL = "#1E88E5"
+
+/** Stili vettoriali OpenFreeMap: nitidi a ogni zoom e già adatti a chiaro/scuro. */
+private const val LIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty"
+private const val DARK_STYLE_URL = "https://tiles.openfreemap.org/styles/dark"
+
+/** Livello trasparente delle piste da sci (OpenSnowMap, CC-BY-SA). */
+private const val PISTES_TILE_URL = "https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png"
 
 /** Centro e zoom iniziali se il GPS non ha ancora una posizione (Dolomiti). */
 private const val DEFAULT_LAT = 46.6
@@ -85,60 +100,13 @@ private const val POSITION_ZOOM = 13.0
 /** Cerchio di precisione mostrato solo se il GPS è abbastanza preciso. */
 private const val MAX_ACCURACY_M = 500f
 
-/** Livello trasparente delle piste da sci (OpenSnowMap, CC-BY-SA). */
-private val pistesTileSource: OnlineTileSourceBase = object : OnlineTileSourceBase(
-    "OpenSnowMapPistes",
-    10,
-    17,
-    256,
-    ".png",
-    arrayOf("https://tiles.opensnowmap.org/pistes/"),
-    "Piste © OpenSnowMap (CC-BY-SA) · Dati © OpenStreetMap",
-    TileSourcePolicy(),
-) {
-    override fun getTileURLString(pMapTileIndex: Long): String =
-        baseUrl +
-            MapTileIndex.getZoom(pMapTileIndex) + "/" +
-            MapTileIndex.getX(pMapTileIndex) + "/" +
-            MapTileIndex.getY(pMapTileIndex) +
-            mImageFilenameEnding
-}
-
-/**
- * Filtro scuro per le tessere OpenStreetMap: inverte i colori e ruota la
- * tinta di 180°, come la ricetta CSS per le mappe notturne, poi schiarisce un
- * poco lo sfondo così le strade restano leggibili. Le piste da sci non hanno
- * il filtro e restano colorate.
- */
-private val darkTilesFilter: ColorFilter by lazy {
-    val invert = ColorMatrix(
-        floatArrayOf(
-            -1f, 0f, 0f, 0f, 255f,
-            0f, -1f, 0f, 0f, 255f,
-            0f, 0f, -1f, 0f, 255f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    )
-    val hue = ColorMatrix(
-        floatArrayOf(
-            -0.574f, 1.430f, 0.144f, 0f, 0f,
-            0.426f, 0.430f, 0.144f, 0f, 0f,
-            0.426f, 1.430f, -0.856f, 0f, 0f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    )
-    val lift = ColorMatrix(
-        floatArrayOf(
-            1.25f, 0f, 0f, 0f, 12f,
-            0f, 1.25f, 0f, 0f, 12f,
-            0f, 0f, 1.25f, 0f, 12f,
-            0f, 0f, 0f, 1f, 0f,
-        ),
-    )
-    invert.postConcat(hue)
-    invert.postConcat(lift)
-    ColorMatrixColorFilter(invert)
-}
+private const val SRC_TRACK = "nokk-track"
+private const val SRC_START = "nokk-start"
+private const val SRC_END = "nokk-end"
+private const val SRC_ACCURACY = "nokk-accuracy"
+private const val SRC_HERE = "nokk-here"
+private const val SRC_PISTES = "nokk-pistes"
+private const val SRC_VECTOR = "openmaptiles"
 
 /** Posizione da mostrare sulla mappa. */
 private data class MapFix(val lat: Double, val lon: Double, val accuracyM: Float = 0f)
@@ -168,204 +136,403 @@ private fun lastKnownLocation(context: Context): MapFix? {
     }.getOrNull()
 }
 
-private class SkiMapController(val mapView: MapView) {
-    val shadow = Polyline(mapView, true)
-    val casing = Polyline(mapView, true)
-    val line = Polyline(mapView, true)
-    val accuracy = Polygon(mapView)
-    val startMarker = Marker(mapView)
-    val endMarker = Marker(mapView)
-    val hereMarker = Marker(mapView)
+private fun emptyFc(): FeatureCollection = FeatureCollection.fromFeatures(emptyArray<Feature>())
 
-    /** Vero mentre la mappa si muove da sola: non è un trascinamento dell'utente. */
-    var programmatic = false
-    var fittedTrack = false
-    var centered = false
-    var defaulted = false
-    var dark = false
+private fun pointFc(lat: Double, lon: Double): FeatureCollection =
+    FeatureCollection.fromFeature(Feature.fromGeometry(Point.fromLngLat(lon, lat)))
 
-    /**
-     * Inquadra la traccia. Non fa nulla se la mappa non è ancora disegnata:
-     * riprova al giro successivo. Con [forceFit] riporta la vista sulla traccia
-     * (o sulla posizione attuale se la traccia non c'è) anche se l'utente
-     * aveva spostato la mappa.
-     */
-    fun applyCamera(
+private fun lineFc(points: List<Point>): FeatureCollection =
+    FeatureCollection.fromFeature(Feature.fromGeometry(LineString.fromLngLats(points)))
+
+private fun polygonFc(ring: List<Point>): FeatureCollection =
+    FeatureCollection.fromFeature(
+        Feature.fromGeometry(Polygon.fromLngLats(listOf(ring + ring.first()))),
+    )
+
+/** Il server delle tessere deve riconoscere l'app (politiche OSM e OpenSnowMap). */
+private var tileHttpConfigured = false
+
+private fun configureTileHttp(context: Context) {
+    if (tileHttpConfigured) return
+    tileHttpConfigured = true
+    // MapLibre vuole l'istanza pronta prima di creare la MapView.
+    MapLibre.getInstance(context.applicationContext)
+    runCatching {
+        val client = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val request = chain.request().newBuilder()
+                    .header(
+                        "User-Agent",
+                        "NOKK-Mobile/${BuildConfig.VERSION_NAME} (https://github.com/MrFranz2010/nokk-mobile)",
+                    )
+                    .build()
+                chain.proceed(request)
+            }
+            .build()
+        HttpRequestUtil.setOkHttpClient(client)
+    }
+}
+
+/** Stile minimo senza rete: la traccia e i marker restano visibili anche offline. */
+private fun offlineStyleJson(dark: Boolean): String =
+    """{"version":8,"name":"NOKK offline","sources":{},"layers":[""" +
+        """{"id":"nokk-background","type":"background","paint":{"background-color":"${if (dark) "#101418" else "#F2EFEA"}"}}""" +
+        """]}"""
+
+private fun peaksLayer(dark: Boolean): SymbolLayer = SymbolLayer("nokk-peaks", SRC_VECTOR)
+    .withSourceLayer("mountain_peak")
+    .withFilter(Expression.all(Expression.has("name"), Expression.has("ele")))
+    .withProperties(
+        PropertyFactory.textField(
+            Expression.concat(
+                Expression.get("name"),
+                Expression.literal("\n"),
+                Expression.toString(Expression.get("ele")),
+                Expression.literal(" m"),
+            ),
+        ),
+        PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+        PropertyFactory.textSize(11f),
+        PropertyFactory.textColor(if (dark) "#E8E8E8" else "#4E342E"),
+        PropertyFactory.textHaloColor(if (dark) "#121212" else "#FFFFFF"),
+        PropertyFactory.textHaloWidth(1.5f),
+        PropertyFactory.textMaxWidth(8f),
+        PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP),
+    )
+
+private fun trackShadowLayer(): LineLayer = LineLayer("nokk-track-shadow", SRC_TRACK).withProperties(
+    PropertyFactory.lineColor(TRACK_SHADOW),
+    PropertyFactory.lineOpacity(0.35f),
+    PropertyFactory.lineWidth(12f),
+    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+)
+
+private fun trackCasingLayer(): LineLayer = LineLayer("nokk-track-casing", SRC_TRACK).withProperties(
+    PropertyFactory.lineColor(TRACK_CASING),
+    PropertyFactory.lineOpacity(0.92f),
+    PropertyFactory.lineWidth(7.5f),
+    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+)
+
+private fun trackLineLayer(): LineLayer = LineLayer("nokk-track-line", SRC_TRACK).withProperties(
+    PropertyFactory.lineColor(TRACK_COLOR),
+    PropertyFactory.lineOpacity(1f),
+    PropertyFactory.lineWidth(5f),
+    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+)
+
+private fun accuracyFillLayer(): FillLayer = FillLayer("nokk-accuracy-fill", SRC_ACCURACY).withProperties(
+    PropertyFactory.fillColor(ACCURACY_FILL),
+    PropertyFactory.fillOpacity(0.14f),
+)
+
+private fun accuracyLineLayer(): LineLayer = LineLayer("nokk-accuracy-line", SRC_ACCURACY).withProperties(
+    PropertyFactory.lineColor(ACCURACY_FILL),
+    PropertyFactory.lineOpacity(0.4f),
+    PropertyFactory.lineWidth(1.5f),
+)
+
+private fun dotLayer(id: String, sourceId: String, color: String, radius: Float): CircleLayer =
+    CircleLayer(id, sourceId).withProperties(
+        PropertyFactory.circleColor(color),
+        PropertyFactory.circleRadius(radius),
+        PropertyFactory.circleStrokeColor("#FFFFFF"),
+        PropertyFactory.circleStrokeWidth(2f),
+    )
+
+private class SkiMapController(
+    val mapView: MapView,
+    val density: Float,
+) {
+    var map: MapLibreMap? = null
+    var onUserMove: () -> Unit = {}
+
+    private var style: Style? = null
+    private var styleDark: Boolean? = null
+    private var fallbackUsed = false
+
+    private var fittedTrack = false
+    private var centered = false
+    private var defaulted = false
+
+    // Ultimi valori arrivati da Compose.
+    private var points: List<SkiPoint> = emptyList()
+    private var sampled: List<SkiPoint> = emptyList()
+    private var live = false
+    private var follow = true
+    private var here: MapFix? = null
+    private var dark = false
+
+    private var trackSrc: GeoJsonSource? = null
+    private var startSrc: GeoJsonSource? = null
+    private var endSrc: GeoJsonSource? = null
+    private var accuracySrc: GeoJsonSource? = null
+    private var hereSrc: GeoJsonSource? = null
+
+    fun onMapReady(m: MapLibreMap) {
+        map = m
+        m.addOnCameraMoveStartedListener { reason ->
+            if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) onUserMove()
+        }
+        applyStyle()
+        applyCamera()
+    }
+
+    fun onStyleFailed() {
+        if (fallbackUsed) return
+        fallbackUsed = true
+        loadStyle(fromFallback = true)
+    }
+
+    fun update(
         points: List<SkiPoint>,
+        sampled: List<SkiPoint>,
         live: Boolean,
         follow: Boolean,
-        density: Float,
-        here: MapFix? = null,
-        forceFit: Boolean = false,
-        attempt: Int = 0,
+        here: MapFix?,
+        dark: Boolean,
     ) {
-        val map = mapView
-        if (map.width <= 0 || map.height <= 0) {
-            if (attempt < 10) {
-                map.post { applyCamera(points, live, follow, density, here, forceFit, attempt + 1) }
-            }
-            return
+        this.points = points
+        this.sampled = sampled
+        this.live = live
+        this.follow = follow
+        this.here = here
+        this.dark = dark
+        applyStyle()
+        pushData()
+        applyCamera()
+    }
+
+    fun zoomBy(zoomIn: Boolean) {
+        val m = map ?: return
+        runCatching {
+            m.animateCamera(
+                if (zoomIn) CameraUpdateFactory.zoomIn() else CameraUpdateFactory.zoomOut(),
+                200,
+            )
         }
+    }
+
+    fun recenter() {
+        applyCamera(forceFit = true)
+    }
+
+    private fun applyStyle() {
+        val m = map ?: return
+        val wantDark = dark
+        if (styleDark == wantDark && style != null) return
+        styleDark = wantDark
+        style = null
+        fallbackUsed = false
+        loadStyle(fromFallback = false)
+    }
+
+    /**
+     * Carica lo stile di base (OpenFreeMap) e ci aggiunge sopra le piste
+     * OpenSnowMap, le cime, la traccia, partenza/arrivo, precisione e pallino
+     * della posizione. Se la rete manca, [onStyleFailed] carica lo stile
+     * minimo offline, così la traccia resta visibile lo stesso.
+     */
+    private fun loadStyle(fromFallback: Boolean) {
+        val m = map ?: return
+        val isDark = styleDark == true
+
+        val tileSet = TileSet("nokk-opensnowmap-pistes", PISTES_TILE_URL).apply {
+            minZoom = 10f
+            maxZoom = 17f
+        }
+        val pistes = RasterSource(SRC_PISTES, tileSet, 256)
+        val track = GeoJsonSource(SRC_TRACK, emptyFc())
+        val start = GeoJsonSource(SRC_START, emptyFc())
+        val end = GeoJsonSource(SRC_END, emptyFc())
+        val accuracy = GeoJsonSource(SRC_ACCURACY, emptyFc())
+        val hereSrc = GeoJsonSource(SRC_HERE, emptyFc())
+        trackSrc = track
+        startSrc = start
+        endSrc = end
+        accuracySrc = accuracy
+        this.hereSrc = hereSrc
+
+        val layers: List<Layer> = buildList {
+            // Nello stile offline manca la sorgente vettoriale: niente cime.
+            if (!fromFallback) add(peaksLayer(isDark))
+            add(RasterLayer("nokk-pistes", SRC_PISTES).withProperties(
+                PropertyFactory.rasterOpacity(0.9f),
+                PropertyFactory.rasterFadeDuration(0f),
+            ))
+            add(accuracyFillLayer())
+            add(accuracyLineLayer())
+            add(trackShadowLayer())
+            add(trackCasingLayer())
+            add(trackLineLayer())
+            add(dotLayer("nokk-start", SRC_START, START_COLOR, 7f))
+            add(dotLayer("nokk-end", SRC_END, END_COLOR, 7f))
+            add(
+                CircleLayer("nokk-here-halo", SRC_HERE).withProperties(
+                    PropertyFactory.circleColor(HERE_COLOR),
+                    PropertyFactory.circleRadius(14f),
+                    PropertyFactory.circleOpacity(0.2f),
+                ),
+            )
+            add(
+                CircleLayer("nokk-here-ring", SRC_HERE).withProperties(
+                    PropertyFactory.circleColor("#FFFFFF"),
+                    PropertyFactory.circleRadius(7f),
+                ),
+            )
+            add(
+                CircleLayer("nokk-here-core", SRC_HERE).withProperties(
+                    PropertyFactory.circleColor(HERE_COLOR),
+                    PropertyFactory.circleRadius(5f),
+                ),
+            )
+        }
+
+        val builder = if (fromFallback) {
+            Style.Builder().fromJson(offlineStyleJson(isDark))
+        } else {
+            Style.Builder().fromUri(if (isDark) DARK_STYLE_URL else LIGHT_STYLE_URL)
+        }
+        builder
+            .withSource(pistes)
+            .withSource(track)
+            .withSource(start)
+            .withSource(end)
+            .withSource(accuracy)
+            .withSource(hereSrc)
+        for (layer in layers) builder.withLayer(layer)
+
+        m.setStyle(builder) { loaded ->
+            style = loaded
+            pushData()
+        }
+    }
+
+    private fun pushData() {
+        if (style == null) return
+        val geo = sampled.map { Point.fromLngLat(it.lon, it.lat) }
+        val hasTrack = geo.size >= 2
+
+        trackSrc?.setGeoJson(if (hasTrack) lineFc(geo) else emptyFc())
+        startSrc?.setGeoJson(if (hasTrack) pointFc(sampled.first().lat, sampled.first().lon) else emptyFc())
+        endSrc?.setGeoJson(if (hasTrack) pointFc(sampled.last().lat, sampled.last().lon) else emptyFc())
+
+        val fix = here
+        val accuracyM = fix?.accuracyM ?: 0f
+        val ring = if (live && fix != null && accuracyM > 0f && accuracyM <= MAX_ACCURACY_M) {
+            SkiMapCalc.accuracyCircle(fix.lat, fix.lon, accuracyM.toDouble())
+                .map { Point.fromLngLat(it.lon, it.lat) }
+        } else {
+            emptyList()
+        }
+        accuracySrc?.setGeoJson(if (ring.size >= 3) polygonFc(ring) else emptyFc())
+        hereSrc?.setGeoJson(if (live && fix != null) pointFc(fix.lat, fix.lon) else emptyFc())
+    }
+
+    private fun visibleBounds(m: MapLibreMap): LatLngBounds? =
+        runCatching { m.projection.visibleRegion.latLngBounds }.getOrNull()
+
+    private fun applyCamera(forceFit: Boolean = false) {
+        val m = map ?: return
+
         val box = SkiMapCalc.bounds(points)
         if (box == null) {
-            val fix = here ?: lastKnownLocation(map.context)
+            val fix = here ?: lastKnownLocation(mapView.context)
             if (fix != null) {
-                val wasCentered = centered
-                val inside = map.boundingBox.contains(fix.lat, fix.lon)
-                if (!wasCentered || forceFit || (live && follow && !inside)) {
+                val target = LatLng(fix.lat, fix.lon)
+                val inside = visibleBounds(m)?.contains(target) ?: false
+                if (!centered || forceFit || (live && follow && !inside)) {
+                    val first = !centered || forceFit
                     centered = true
-                    programmatic = true
-                    map.controller.setCenter(GeoPoint(fix.lat, fix.lon))
-                    if (!wasCentered || forceFit) map.controller.setZoom(POSITION_ZOOM)
-                    programmatic = false
+                    val zoom = if (first) POSITION_ZOOM else m.cameraPosition.zoom
+                    m.animateCamera(
+                        CameraUpdateFactory.newCameraPosition(
+                            CameraPosition.Builder().target(target).zoom(zoom).build(),
+                        ),
+                        250,
+                    )
                 }
             } else if (!defaulted || forceFit) {
                 defaulted = true
-                programmatic = true
-                map.controller.setCenter(GeoPoint(DEFAULT_LAT, DEFAULT_LON))
-                map.controller.setZoom(DEFAULT_ZOOM)
-                programmatic = false
+                m.moveCamera(
+                    CameraUpdateFactory.newCameraPosition(
+                        CameraPosition.Builder()
+                            .target(LatLng(DEFAULT_LAT, DEFAULT_LON))
+                            .zoom(DEFAULT_ZOOM)
+                            .build(),
+                    ),
+                )
             }
             return
         }
+
         val last = points.last()
         when {
-            !fittedTrack || forceFit -> {
-                fittedTrack = true
-                fitTrack(map, box, density)
-            }
+            !fittedTrack || forceFit -> fitTrack(m, box)
             live && follow -> {
-                if (!map.boundingBox.contains(last.lat, last.lon)) fitTrack(map, box, density)
+                val inside = visibleBounds(m)?.contains(LatLng(last.lat, last.lon)) ?: true
+                if (!inside) fitTrack(m, box)
             }
         }
     }
 
-    private fun fitTrack(map: MapView, box: SkiBox, density: Float) {
+    private fun fitTrack(m: MapLibreMap, box: SkiBox, attempt: Int = 0) {
+        if (mapView.width <= 0 || mapView.height <= 0) {
+            if (attempt < 10) mapView.post { fitTrack(m, box, attempt + 1) }
+            return
+        }
         val spanLat = box.maxLat - box.minLat
         val spanLon = box.maxLon - box.minLon
-        programmatic = true
         if (spanLat < 0.00002 && spanLon < 0.00002) {
-            map.controller.setCenter(GeoPoint((box.minLat + box.maxLat) / 2.0, (box.minLon + box.maxLon) / 2.0))
-            map.controller.setZoom(16.0)
+            fittedTrack = true
+            m.animateCamera(
+                CameraUpdateFactory.newLatLngZoom(
+                    LatLng((box.minLat + box.maxLat) / 2.0, (box.minLon + box.maxLon) / 2.0),
+                    16.0,
+                ),
+                250,
+            )
         } else {
-            val boundingBox = BoundingBox(box.maxLat, box.maxLon, box.minLat, box.minLon)
-            map.zoomToBoundingBox(boundingBox, false, (40f * density).toInt())
+            fittedTrack = true
+            // lat nord, lon est, lat sud, lon ovest.
+            val bounds = LatLngBounds.from(box.maxLat, box.maxLon, box.minLat, box.minLon)
+            val pad = (40f * density).toInt()
+            m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad), 300)
         }
-        programmatic = false
     }
-}
-
-private fun configureOsm(context: Context) {
-    val config = Configuration.getInstance()
-    config.userAgentValue =
-        "NOKK-Mobile/${BuildConfig.VERSION_NAME} (https://github.com/MrFranz2010/nokk-mobile)"
-    val base = File(context.applicationContext.cacheDir, "osmdroid")
-    config.osmdroidBasePath = base
-    config.osmdroidTileCache = File(base, "tiles")
-    config.tileFileSystemCacheMaxBytes = 200L * 1024 * 1024
-    config.tileFileSystemCacheTrimBytes = 160L * 1024 * 1024
-}
-
-/** Pallino colorato per partenza e arrivo. */
-private fun dot(context: Context, color: Int, sizeDp: Int, strokeDp: Int = 3): GradientDrawable {
-    val density = context.resources.displayMetrics.density
-    val size = (sizeDp * density).toInt()
-    return GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
-        setStroke((strokeDp * density).toInt(), AndroidColor.WHITE)
-        setSize(size, size)
-        setBounds(0, 0, size, size)
-    }
-}
-
-/** Indicatore di posizione: alone azzurro, anello bianco e centro blu. */
-private fun positionIndicator(context: Context): LayerDrawable {
-    val halo = dot(context, HERE_HALO, 46, 0).apply {
-        setStroke(0, AndroidColor.TRANSPARENT)
-    }
-    val ring = dot(context, AndroidColor.WHITE, 22, 0).apply {
-        setStroke(0, AndroidColor.TRANSPARENT)
-    }
-    val core = dot(context, HERE_COLOR, 16, 0).apply {
-        setStroke(0, AndroidColor.TRANSPARENT)
-    }
-    return LayerDrawable(arrayOf(halo, ring, core)).apply {
-        for (index in 0..2) setLayerGravity(index, Gravity.CENTER)
-    }
-}
-
-private fun polylineStyle(line: Polyline, color: Int, widthPx: Float) {
-    line.outlinePaint.color = color
-    line.outlinePaint.strokeWidth = widthPx
-    line.outlinePaint.strokeCap = Paint.Cap.ROUND
-    line.outlinePaint.strokeJoin = Paint.Join.ROUND
-    line.outlinePaint.isAntiAlias = true
-    line.setGeodesic(true)
-    line.isEnabled = false
 }
 
 private fun createSkiMap(context: Context, onUserMove: () -> Unit): SkiMapController {
-    configureOsm(context)
-    val map = MapView(context)
-    map.setTileSource(TileSourceFactory.MAPNIK)
-    map.setMultiTouchControls(true)
-    map.setTilesScaledToDpi(true)
-    map.setUseDataConnection(true)
-    map.setMinZoomLevel(5.0)
-    map.setMaxZoomLevel(19.0)
-    map.setBuiltInZoomControls(false)
-
-    // Piste da sci: livello trasparente sopra la mappa di base.
-    runCatching {
-        val tileProvider = MapTileProviderBasic(context, pistesTileSource)
-        val pistes = TilesOverlay(tileProvider, context)
-        pistes.loadingBackgroundColor = AndroidColor.TRANSPARENT
-        pistes.loadingLineColor = AndroidColor.TRANSPARENT
-        pistes.setUseDataConnection(true)
-        map.overlays.add(0, pistes)
-    }
-
-    val controller = SkiMapController(map)
-    val density = context.resources.displayMetrics.density
-    polylineStyle(controller.shadow, TRACK_SHADOW, 12f * density)
-    polylineStyle(controller.casing, TRACK_CASING, 7.5f * density)
-    polylineStyle(controller.line, TRACK_COLOR, 5f * density)
-
-    controller.accuracy.fillPaint.color = ACCURACY_FILL
-    controller.accuracy.outlinePaint.color = ACCURACY_STROKE
-    controller.accuracy.outlinePaint.strokeWidth = 1.5f * density
-    controller.accuracy.outlinePaint.isAntiAlias = true
-    controller.accuracy.isEnabled = false
-
-    for (marker in listOf(controller.startMarker, controller.endMarker, controller.hereMarker)) {
-        marker.setInfoWindow(null)
-        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-        marker.isEnabled = false
-    }
-    controller.startMarker.icon = dot(context, START_COLOR, 14)
-    controller.endMarker.icon = dot(context, END_COLOR, 14)
-    controller.hereMarker.icon = positionIndicator(context)
-
-    map.overlays.add(controller.accuracy)
-    map.overlays.add(controller.shadow)
-    map.overlays.add(controller.casing)
-    map.overlays.add(controller.line)
-    map.overlays.add(controller.startMarker)
-    map.overlays.add(controller.endMarker)
-    map.overlays.add(controller.hereMarker)
-
-    map.addMapListener(object : MapListener {
-        override fun onScroll(event: ScrollEvent): Boolean {
-            if (!controller.programmatic) onUserMove()
-            return false
+    configureTileHttp(context)
+    val options = MapLibreMapOptions()
+        .logoEnabled(false)
+        .attributionEnabled(false)
+        .compassEnabled(false)
+        .rotateGesturesEnabled(false)
+        .tiltGesturesEnabled(false)
+        .minZoomPreference(5.0)
+        .maxZoomPreference(19.0)
+    val mapView = MapView(context, options)
+    mapView.onCreate(null)
+    mapView.onStart()
+    mapView.onResume()
+    // Dentro una schermata che scorre, il trascinamento sulla mappa non deve
+    // far scorrere la pagina.
+    mapView.setOnTouchListener { view, event ->
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            view.parent?.requestDisallowInterceptTouchEvent(true)
         }
-
-        override fun onZoom(event: ZoomEvent): Boolean {
-            if (!controller.programmatic) onUserMove()
-            return false
-        }
-    })
+        false
+    }
+    val controller = SkiMapController(mapView, context.resources.displayMetrics.density)
+    controller.onUserMove = onUserMove
+    mapView.addOnDidFailLoadingMapListener { controller.onStyleFailed() }
+    mapView.getMapAsync { map -> controller.onMapReady(map) }
     return controller
 }
 
@@ -409,10 +576,31 @@ private fun MapPanel(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val density = context.resources.displayMetrics.density
+    val lifecycleOwner = LocalLifecycleOwner.current
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val sampled = remember(points) { SkiMapCalc.sampleForMap(points) }
     var controllerRef by remember { mutableStateOf<SkiMapController?>(null) }
+    var mapViewRef by remember { mutableStateOf<MapView?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            val view = mapViewRef
+            if (view != null) {
+                runCatching {
+                    when (event) {
+                        Lifecycle.Event.ON_START -> view.onStart()
+                        Lifecycle.Event.ON_RESUME -> view.onResume()
+                        Lifecycle.Event.ON_PAUSE -> view.onPause()
+                        Lifecycle.Event.ON_STOP -> view.onStop()
+                        Lifecycle.Event.ON_DESTROY -> view.onDestroy()
+                        else -> Unit
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     Box(modifier = modifier) {
         AndroidView(
@@ -420,58 +608,28 @@ private fun MapPanel(
             factory = { ctx ->
                 val controller = createSkiMap(ctx) { onFollowChange(false) }
                 controllerRef = controller
-                controller.mapView.onResume()
+                mapViewRef = controller.mapView
                 controller.mapView
             },
             update = update@{ map ->
                 val controller = controllerRef ?: return@update
                 if (controller.mapView !== map) return@update
-
-                if (controller.dark != dark) {
-                    controller.dark = dark
-                    runCatching {
-                        map.overlayManager.tilesOverlay.setColorFilter(if (dark) darkTilesFilter else null)
-                    }
-                    map.invalidate()
-                }
-
-                val geoPoints = sampled.map { GeoPoint(it.lat, it.lon) }
-                val hasTrack = geoPoints.size >= 2
-                for (line in listOf(controller.shadow, controller.casing, controller.line)) {
-                    line.isEnabled = hasTrack
-                    if (hasTrack) line.setPoints(geoPoints)
-                }
-                if (hasTrack) {
-                    controller.startMarker.position = geoPoints.first()
-                    controller.startMarker.isEnabled = true
-                    controller.endMarker.position = geoPoints.last()
-                    controller.endMarker.isEnabled = true
-                } else {
-                    controller.startMarker.isEnabled = false
-                    controller.endMarker.isEnabled = false
-                }
-
-                val accuracyM = here?.accuracyM ?: 0f
-                val accuracyPoints = if (live && here != null && accuracyM > 0f && accuracyM <= MAX_ACCURACY_M) {
-                    SkiMapCalc.accuracyCircle(here.lat, here.lon, accuracyM.toDouble())
-                        .map { GeoPoint(it.lat, it.lon) }
-                } else {
-                    emptyList()
-                }
-                controller.accuracy.isEnabled = accuracyPoints.size >= 3
-                if (accuracyPoints.isNotEmpty()) controller.accuracy.setPoints(accuracyPoints)
-
-                if (here != null) controller.hereMarker.position = GeoPoint(here.lat, here.lon)
-                controller.hereMarker.isEnabled = live && here != null
-
-                map.invalidate()
-                controller.applyCamera(points, live, follow, density, here)
+                controller.update(
+                    points = points,
+                    sampled = sampled,
+                    live = live,
+                    follow = follow,
+                    here = here,
+                    dark = dark,
+                )
             },
             onRelease = { map ->
                 controllerRef = null
+                mapViewRef = null
                 runCatching {
                     map.onPause()
-                    map.onDetach()
+                    map.onStop()
+                    map.onDestroy()
                 }
             },
         )
@@ -501,7 +659,7 @@ private fun MapPanel(
                 description = "Ricentra la mappa sul percorso",
                 onClick = {
                     onFollowChange(true)
-                    controllerRef?.applyCamera(points, live, true, density, here, forceFit = true)
+                    controllerRef?.recenter()
                 },
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -528,36 +686,24 @@ private fun MapPanel(
                 text = "+",
                 description = "Zoom avanti",
                 square = true,
-                onClick = {
-                    controllerRef?.let { controller ->
-                        controller.programmatic = true
-                        runCatching { controller.mapView.controller.zoomIn() }
-                        controller.programmatic = false
-                    }
-                },
+                onClick = { controllerRef?.zoomBy(true) },
             )
             MapButton(
                 text = "−",
                 description = "Zoom indietro",
                 square = true,
-                onClick = {
-                    controllerRef?.let { controller ->
-                        controller.programmatic = true
-                        runCatching { controller.mapView.controller.zoomOut() }
-                        controller.programmatic = false
-                    }
-                },
+                onClick = { controllerRef?.zoomBy(false) },
             )
         }
 
         if (fullscreen) {
             Text(
-                "Mappa © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
+                "Mappa © OpenFreeMap · © OpenMapTiles · dati © OpenStreetMap · piste © OpenSnowMap (CC-BY-SA)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .align(Alignment.BottomStart)
-                    .padding(10.dp)
+                    .padding(start = 8.dp, end = 64.dp, bottom = 10.dp)
                     .background(
                         MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                         RoundedCornerShape(8.dp),
@@ -569,12 +715,13 @@ private fun MapPanel(
 }
 
 /**
- * Mappa della sezione Sci: base OpenStreetMap (scura con i temi scuri),
- * piste da sci colorate di OpenSnowMap e traccia del percorso (rosa con bordo
- * bianco) con partenza, arrivo e posizione attuale (pallino blu con alone e
- * cerchio di precisione). Con [live] la mappa segue il percorso; se la sposti
- * compare «Ricentra». «Ingrandisci» apre la mappa a schermo intero. Senza rete
- * la traccia si vede lo stesso, la mappa di base no.
+ * Mappa della sezione Sci: base vettoriale OpenFreeMap (nitida a ogni zoom,
+ * stile scuro con i temi scuri), piste da sci colorate di OpenSnowMap, cime
+ * con quota, traccia del percorso (rosa con bordo bianco) e posizione attuale
+ * (pallino blu con alone e cerchio di precisione). Con [live] la mappa segue
+ * il percorso; se la sposti compare «Ricentra». «Ingrandisci» apre la mappa a
+ * schermo intero. Senza rete restano visibili traccia e marker, non la mappa
+ * di base.
  */
 @Composable
 fun SkiTrackMap(
