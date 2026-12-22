@@ -2336,6 +2336,19 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Risposta breve",
+                detail = "Quando «hey nokk» risponde a voce, usa una sola frase breve con i numeri che servono, senza preamboli. La chat tiene il testo completo. Attivo di default: utile in discesa.",
+            ) {
+                Switch(
+                    checked = state.shortVoiceReply,
+                    onCheckedChange = viewModel::setShortVoiceReply,
+                )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Suono di conferma «hey nokk»",
                 detail = "Quando «hey nokk» viene riconosciuto e NOKK inizia ad ascoltare la domanda, suona un breve segnale nelle cuffie. Attivo di default. Non interrompe la pausa della musica e non copre la domanda.",
             ) {

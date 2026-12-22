@@ -68,6 +68,37 @@ object OfflineVoiceAnswer {
             skiKeywords.any { q.contains(it) }
     }
 
+    /**
+     * Accorcia una risposta per la voce: una sola frase, con i numeri che servono,
+     * senza preamboli. La chat può tenere il testo completo.
+     */
+    fun shortenForVoice(text: String): String {
+        val t = text.trim()
+        if (t.isEmpty()) return t
+        // Toglie preamboli comuni.
+        val noPreamble = t.replace(
+            Regex("^(ecco|certo|ovviamente|la risposta è|risposta:)\\s*", RegexOption.IGNORE_CASE),
+            "",
+        ).trim()
+        val source = noPreamble.ifEmpty { t }
+        // Prende la prima frase utile.
+        var end = -1
+        for (i in source.indices) {
+            val c = source[i]
+            if (c == '.' || c == '!' || c == '?') {
+                val next = source.getOrNull(i + 1)
+                if (next == null || next.isWhitespace()) { end = i; break }
+            }
+        }
+        val first = if (end >= 0) source.substring(0, end + 1) else source
+        val cleaned = first.trim()
+        if (cleaned.length <= 150) return cleaned
+        // Taglia all'ultima parola intera entro 150 caratteri.
+        val cut = cleaned.take(150)
+        val lastSpace = cut.lastIndexOf(' ')
+        return if (lastSpace > 40) cut.substring(0, lastSpace).trim() + "…" else cut.trim() + "…"
+    }
+
     /** Risposta locale guidata dall'intenzione scelta dal modello locale. */
     fun answerForIntent(intent: LocalIntent, context: Context): String = when (intent) {
         LocalIntent.TIME -> timeAnswer(context.nowMillis)
@@ -198,3 +229,4 @@ fun answerOffline(
 fun isOfflineQuestion(question: String): Boolean = OfflineVoiceAnswer.isOfflineAnswerable(question)
 
 fun isOfflineAnswerable(question: String): Boolean = OfflineVoiceAnswer.isOfflineAnswerable(question)
+fun shortenForVoice(text: String): String = OfflineVoiceAnswer.shortenForVoice(text)

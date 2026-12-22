@@ -140,6 +140,7 @@ data class UiState(
     val voiceAssistant: Boolean = true,
     val headsetVoice: Boolean = true,
     val phoneVoice: Boolean = false,
+    val shortVoiceReply: Boolean = true,
     val wakeWordSound: Boolean = true,
     val localModelEnabled: Boolean = false,
     val localModelDownloaded: Boolean = false,
@@ -207,6 +208,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 voiceAssistant = prefs.voiceAssistant,
                 headsetVoice = prefs.headsetVoice,
                 phoneVoice = prefs.phoneVoice,
+                shortVoiceReply = prefs.shortVoiceReply,
                 wakeWordSound = prefs.wakeWordSound,
                 localModelEnabled = prefs.localModelEnabled,
                 localModelDownloaded = localModelManager.isDownloaded(),
@@ -1463,6 +1465,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         HeadsetVoiceService.ensure(application)
     }
 
+    /** Accende o spegne la risposta breve a voce. */
+    fun setShortVoiceReply(on: Boolean) {
+        prefs.shortVoiceReply = on
+        _state.update { it.copy(shortVoiceReply = on) }
+    }
+
     /** Accende o spegne il suono breve di conferma quando «hey nokk» viene riconosciuto. */
     fun setWakeWordSound(on: Boolean) {
         prefs.wakeWordSound = on
@@ -1595,7 +1603,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
                         prefs.lastReply = chatReply
                         refreshWidgets()
-                        callback(reply)
+                        callback(if (prefs.shortVoiceReply) OfflineVoiceAnswer.shortenForVoice(reply) else reply)
                         return@launch
                     }
                     _state.update { it.copy(sending = false, streaming = "", error = outcome.error) }
@@ -1618,7 +1626,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(conversations = updated, sending = false, streaming = "") }
                 refreshWidgets()
                 pushChat(chatId)
-                callback(reply)
+                callback(if (prefs.shortVoiceReply) OfflineVoiceAnswer.shortenForVoice(reply) else reply)
             } catch (expired: SessionExpired) {
                 expireSession()
                 callback(null)
@@ -1644,7 +1652,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
                     prefs.lastReply = chatReply
                     refreshWidgets()
-                    callback(reply)
+                    callback(if (prefs.shortVoiceReply) OfflineVoiceAnswer.shortenForVoice(reply) else reply)
                     return@launch
                 }
                 _state.update {

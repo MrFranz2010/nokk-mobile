@@ -129,4 +129,28 @@ class OfflineVoiceAnswerTest {
         assertNotNull(offlineReply("quanti km?", listOf(outing), now))
         assertNotNull(answerOffline("quanti km?", listOf(outing), now))
     }
+
+
+    @Test
+    fun shortenForVoiceRiduceRispostaLunga() {
+        val long = "Oggi hai fatto 12.4 km con velocità massima 62.3 km/h. Inoltre il dislivello è di 1850 metri e la durata è di due ore. Buona sciata!"
+        val short = shortenForVoice(long)
+        assertTrue(short.length < long.length)
+        assertTrue(short.startsWith("Oggi hai fatto 12.4 km"))
+    }
+
+    @Test
+    fun shortenForVoiceMantieneRispostaBreve() {
+        val t = "Sono le 14:30."
+        assertEquals(t, shortenForVoice(t))
+    }
+
+    @Test
+    fun shortenForVoiceMantieneNumeriEUnita() {
+        val t = "Velocità massima 62.3 km/h, distanza 12.4 km, dislivello 1850 m."
+        val s = shortenForVoice(t)
+        assertTrue(s.contains("62.3"))
+        assertTrue(s.contains("km/h"))
+        assertTrue(s.contains("12.4"))
+    }
 }

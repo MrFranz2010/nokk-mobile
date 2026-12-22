@@ -209,6 +209,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putString(KEY_LOCAL_MODEL_URL, value.trim()).apply()
         }
 
+    /** Risposta breve a voce: una frase, senza preamboli. */
+    var shortVoiceReply: Boolean
+        get() = prefs.getBoolean(KEY_SHORT_VOICE_REPLY, true)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SHORT_VOICE_REPLY, value).apply()
+        }
+
     /** Suono breve di conferma quando «hey nokk» viene riconosciuto. */
     var wakeWordSound: Boolean
         get() = prefs.getBoolean(KEY_WAKE_WORD_SOUND, true)
@@ -274,6 +281,7 @@ class NokkPrefs(context: Context) {
         const val KEY_HEADSET_VOICE = "headset_voice"
     const val KEY_PHONE_VOICE = "phone_voice"
         const val KEY_WAKE_WORD_SOUND = "wake_word_sound"
+    const val KEY_SHORT_VOICE_REPLY = "short_voice_reply"
         const val KEY_LOCAL_MODEL_ENABLED = "local_model_enabled"
         const val KEY_LOCAL_MODEL_URL = "local_model_url"
         const val KEY_SKI_AUTO_STOP = "ski_auto_stop_minutes"

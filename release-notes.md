@@ -1,3 +1,14 @@
+NOKK Mobile 1.27
+
+Risposta breve a voce:
+
+- Nuovo interruttore in Impostazioni «Risposta breve» (attivo di default): quando «hey nokk» risponde a voce, usa una sola frase breve con i numeri che servono, senza preamboli. La chat tiene il testo completo.
+- Vale per risposte del server e offline: se la risposta è lunga viene accorciata prima di essere letta.
+- Utile in discesa: ascolti in due o tre secondi.
+- Invariati: widget Sci, hey nokk senza cuffie, modello locale, chat.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.26
 
 «Hey nokk» anche senza cuffie:
