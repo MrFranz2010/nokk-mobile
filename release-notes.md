@@ -1,3 +1,13 @@
+NOKK Mobile 1.23
+
+Correzione del modello locale (v1.22):
+
+- Il modello scaricabile non richiede più login: si usa Qwen2.5-0.5B-Instruct (quantizzato q8, ~547 MB) da litert-community su Hugging Face, Apache 2.0, indirizzo pubblico senza autenticazione.
+- Il modello Gemma 3 1B precedente era su un repo gated (401) ed è stato scartato.
+- Invariato il flusso: regole prima, poi il modello sceglie solo l'intenzione; i dati li mette il codice. Senza modello scaricato o su dispositivi non supportati restano le regole e il messaggio «NOKK sul PC non è raggiungibile».
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.22
 
 Modello locale opzionale per le domande offline:

@@ -10,12 +10,12 @@ import java.util.concurrent.TimeUnit
 
 class LocalModelManager(private val context: Context) {
     private val dir = File(context.filesDir, "local_model")
-    private val _modelFile = File(dir, "gemma3-1b-it-int4.task")
+    private val _modelFile = File(dir, "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task")
 
     val modelFile: File get() = _modelFile
     val defaultUrl: String =
-        "https://huggingface.co/litert-community/Gemma3-1B-IT/resolve/main/gemma3-1b-it-int4.task?download=true"
-    val sizeLabel: String = "~555 MB"
+        "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task?download=true"
+    val sizeLabel: String = "~547 MB"
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: LocalModelEngine? = null

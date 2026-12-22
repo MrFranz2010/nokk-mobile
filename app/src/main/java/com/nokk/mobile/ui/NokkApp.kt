@@ -2337,7 +2337,7 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Modello locale per le domande",
-                detail = "Opzionale: aiuta a capire le domande dette con «hey nokk» quando il PC non è raggiungibile (ora, dati sci, meteo). Spento per impostazione predefinita. Il modello non inventa numeri: i dati li mette il codice. Scarica una volta (~555 MB) da una fonte gratuita; se non è scaricato o non si carica, restano le regole e il messaggio «NOKK sul PC non è raggiungibile».",
+                detail = "Opzionale: aiuta a capire le domande dette con «hey nokk» quando il PC non è raggiungibile (ora, dati sci, meteo). Spento per impostazione predefinita. Il modello non inventa numeri: i dati li mette il codice. Scarica una volta (~547 MB) da una fonte pubblica senza login; se non è scaricato o non si carica, restano le regole e il messaggio «NOKK sul PC non è raggiungibile».",
             ) {
                 Switch(
                     checked = state.localModelEnabled,
@@ -2354,7 +2354,7 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                     Button(
                         onClick = viewModel::downloadLocalModel,
                         enabled = !state.localModelDownloading,
-                    ) { Text(if (state.localModelDownloading) "Download..." else "Scarica modello (~555 MB)") }
+                    ) { Text(if (state.localModelDownloading) "Download..." else "Scarica modello (~547 MB)") }
                     if (state.localModelDownloading) {
                         Spacer(Modifier.height(4.dp))
                         LinearProgressIndicator(progress = { state.localModelProgress / 100f }, modifier = Modifier.fillMaxWidth())
