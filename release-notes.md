@@ -1,3 +1,14 @@
+NOKK Mobile 1.26
+
+«Hey nokk» anche senza cuffie:
+
+- Nuovo interruttore in Impostazioni «Ascolta anche senza cuffie» (spento di default): usa il microfono del telefono per «hey nokk», come un assistente vocale. Se le cuffie sono collegate si usa il loro microfono.
+- Con il PC spento o server non raggiungibile risponde con il percorso offline esistente (regole e modello locale), risposta segnata «Risposta dal telefono (offline)»; senza modello risposta breve che il server non è raggiungibile.
+- Funziona in background con servizio in primo piano e notifica; senza permesso microfono l'interruttore resta spento con messaggio chiaro. Nessun ascolto quando è spento (batteria).
+- Invariati: musica in pausa, risposta a voce, ripartenza musica, Sci, widget.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.25
 
 Widget e scorciatoie per l'uscita Sci:

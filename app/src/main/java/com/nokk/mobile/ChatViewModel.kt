@@ -1,6 +1,9 @@
 package com.nokk.mobile
 
 import android.app.Application
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -136,6 +139,7 @@ data class UiState(
     val skiAttachContext: Boolean = true,
     val voiceAssistant: Boolean = true,
     val headsetVoice: Boolean = true,
+    val phoneVoice: Boolean = false,
     val wakeWordSound: Boolean = true,
     val localModelEnabled: Boolean = false,
     val localModelDownloaded: Boolean = false,
@@ -202,6 +206,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 skiOutings = skiStore.load(),
                 voiceAssistant = prefs.voiceAssistant,
                 headsetVoice = prefs.headsetVoice,
+                phoneVoice = prefs.phoneVoice,
                 wakeWordSound = prefs.wakeWordSound,
                 localModelEnabled = prefs.localModelEnabled,
                 localModelDownloaded = localModelManager.isDownloaded(),
@@ -1444,6 +1449,20 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         HeadsetVoiceService.ensure(application)
     }
 
+    /** Accende o spegne l'ascolto «hey nokk» anche senza cuffie, col microfono del telefono. */
+    fun setPhoneVoice(on: Boolean) {
+        if (on) {
+            val hasMic = ContextCompat.checkSelfPermission(application, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (!hasMic) {
+                _state.update { it.copy(error = "Serve il permesso microfono per ascoltare senza cuffie.") }
+                return
+            }
+        }
+        prefs.phoneVoice = on
+        _state.update { it.copy(phoneVoice = on, error = null) }
+        HeadsetVoiceService.ensure(application)
+    }
+
     /** Accende o spegne il suono breve di conferma quando «hey nokk» viene riconosciuto. */
     fun setWakeWordSound(on: Boolean) {
         prefs.wakeWordSound = on
@@ -1561,10 +1580,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         outcome.error.contains("timeout", ignoreCase = true)
                     if (unreachable) {
                         val reply = buildOfflineReply(message)
+                        val chatReply = if (reply != OfflineVoiceAnswer.NOT_REACHABLE) OfflineVoiceAnswer.OFFLINE_LABEL + reply else reply
                         val updated = _state.value.conversations.map { conversation ->
                             if (conversation.id == chatId) {
                                 conversation.copy(
-                                    messages = conversation.messages + ChatMessage("assistant", reply),
+                                    messages = conversation.messages + ChatMessage("assistant", chatReply),
                                     updatedAt = System.currentTimeMillis(),
                                 )
                             } else {
@@ -1573,7 +1593,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         }
                         persistConversations(updated, _state.value.activeChatId)
                         _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
-                        prefs.lastReply = reply
+                        prefs.lastReply = chatReply
                         refreshWidgets()
                         callback(reply)
                         return@launch
@@ -1609,10 +1629,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     (error.message ?: "").contains("timeout", ignoreCase = true)
                 if (unreachable) {
                     val reply = buildOfflineReply(message)
+                    val chatReply = if (reply != OfflineVoiceAnswer.NOT_REACHABLE) OfflineVoiceAnswer.OFFLINE_LABEL + reply else reply
                     val updated = _state.value.conversations.map { conversation ->
                         if (conversation.id == chatId) {
                             conversation.copy(
-                                messages = conversation.messages + ChatMessage("assistant", reply),
+                                messages = conversation.messages + ChatMessage("assistant", chatReply),
                                 updatedAt = System.currentTimeMillis(),
                             )
                         } else {
@@ -1621,7 +1642,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     persistConversations(updated, _state.value.activeChatId)
                     _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
-                    prefs.lastReply = reply
+                    prefs.lastReply = chatReply
                     refreshWidgets()
                     callback(reply)
                     return@launch

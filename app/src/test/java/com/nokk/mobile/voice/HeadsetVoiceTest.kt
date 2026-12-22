@@ -9,9 +9,10 @@ class HeadsetVoiceTest {
     private fun inputs(
         settingOn: Boolean = true,
         route: AudioRoute = AudioRoute.BLUETOOTH,
+        phoneMode: Boolean = false,
         ready: Boolean = true,
         skiActive: Boolean = false,
-    ) = HeadsetInputs(settingOn, route, ready, skiActive)
+    ) = HeadsetInputs(settingOn = settingOn, route = route, phoneMode = phoneMode, ready = ready, skiActive = skiActive)
 
     @Test
     fun senzaCuffieAscoltoSpento() {
@@ -118,5 +119,22 @@ class HeadsetVoiceTest {
         assertTrue(
             headsetStatusText(inputs(settingOn = false), VoiceState.OFF).contains("Spento"),
         )
+    }
+
+    @Test
+    fun senzaCuffieMaPhoneModeAccesoAscoltaDalTelefono() {
+        val gate = HeadsetGate()
+        assertTrue(gate.update(inputs(route = AudioRoute.NONE, phoneMode = true)))
+        assertTrue(gate.listening)
+        // resta acceso finché phoneMode è acceso
+        assertFalse(gate.update(inputs(route = AudioRoute.NONE, phoneMode = true)))
+        assertTrue(gate.listening)
+    }
+
+    @Test
+    fun senzaCuffieEPhoneModeSpentoNonAscolta() {
+        val gate = HeadsetGate()
+        assertFalse(gate.update(inputs(route = AudioRoute.NONE, phoneMode = false)))
+        assertFalse(gate.listening)
     }
 }

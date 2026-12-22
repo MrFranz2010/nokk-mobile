@@ -188,6 +188,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_HEADSET_VOICE, value).apply()
         }
 
+    /** Ascolto di "hey nokk" anche senza cuffie, con il microfono del telefono. */
+    var phoneVoice: Boolean
+        get() = prefs.getBoolean(KEY_PHONE_VOICE, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_PHONE_VOICE, value).apply()
+        }
+
     /** Modello locale opzionale per capire le domande offline. */
     var localModelEnabled: Boolean
         get() = prefs.getBoolean(KEY_LOCAL_MODEL_ENABLED, false)
@@ -265,6 +272,7 @@ class NokkPrefs(context: Context) {
         const val KEY_SKI_CHAT_CONTEXT = "ski_chat_context"
         const val KEY_VOICE_ASSISTANT = "voice_assistant"
         const val KEY_HEADSET_VOICE = "headset_voice"
+    const val KEY_PHONE_VOICE = "phone_voice"
         const val KEY_WAKE_WORD_SOUND = "wake_word_sound"
         const val KEY_LOCAL_MODEL_ENABLED = "local_model_enabled"
         const val KEY_LOCAL_MODEL_URL = "local_model_url"

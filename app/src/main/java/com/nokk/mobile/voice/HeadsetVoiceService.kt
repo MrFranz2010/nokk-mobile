@@ -137,7 +137,7 @@ class HeadsetVoiceService : Service() {
     private fun refresh() {
         val app = application as? NokkApplication ?: return
         val prefs = app.prefs
-        if (!prefs.headsetVoice) {
+        if (!prefs.headsetVoice && !prefs.phoneVoice) {
             stopListening()
             stopSelf()
             return
@@ -145,6 +145,7 @@ class HeadsetVoiceService : Service() {
         val inputs = HeadsetInputs(
             settingOn = true,
             route = currentRoute(),
+            phoneMode = prefs.phoneVoice,
             ready = VoskModel.isInstalled(this) &&
                 hasPermission(Manifest.permission.RECORD_AUDIO) &&
                 prefs.loggedIn,
@@ -285,7 +286,7 @@ class HeadsetVoiceService : Service() {
         fun shouldRun(context: Context): Boolean {
             val app = context.applicationContext as? NokkApplication ?: return false
             val prefs = app.prefs
-            return prefs.headsetVoice &&
+            return (prefs.headsetVoice || prefs.phoneVoice) &&
                 prefs.loggedIn &&
                 VoskModel.isInstalled(context) &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==

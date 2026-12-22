@@ -14,6 +14,8 @@ fun routeFor(wired: Boolean, bluetooth: Boolean): AudioRoute = when {
 data class HeadsetInputs(
     val settingOn: Boolean = true,
     val route: AudioRoute = AudioRoute.NONE,
+    /** Ascolto con il microfono del telefono anche senza cuffie. */
+    val phoneMode: Boolean = false,
     /** Modello Vosk presente, permesso microfono concesso, sessione attiva. */
     val ready: Boolean = false,
     /** Lo Sci sta registrando: la voce la gestisce il servizio dello Sci. */
@@ -21,8 +23,8 @@ data class HeadsetInputs(
 ) {
     val hasHeadphones: Boolean get() = route != AudioRoute.NONE
 
-    /** L'ascolto parte solo con interruttore acceso, cuffie e tutto pronto. */
-    val shouldListen: Boolean get() = settingOn && hasHeadphones && ready && !skiActive
+    /** L'ascolto parte con cuffie, oppure col telefono se phoneMode è acceso. */
+    val shouldListen: Boolean get() = settingOn && (hasHeadphones || phoneMode) && ready && !skiActive
 }
 
 /**
@@ -50,9 +52,16 @@ fun headsetStatusText(inputs: HeadsetInputs, voiceState: VoiceState): String = w
     !inputs.settingOn -> "Spento nelle Impostazioni."
     !inputs.ready -> "Apri NOKK e completa modello voce e permesso microfono."
     inputs.skiActive -> "Lo Sci sta usando la voce: riprende a fine registrazione."
-    !inputs.hasHeadphones -> "Collega le cuffie per usare «hey nokk»."
+    !inputs.hasHeadphones && !inputs.phoneMode -> "Collega le cuffie per usare «hey nokk» oppure accendi «Ascolta anche senza cuffie»."
+    !inputs.hasHeadphones && inputs.phoneMode ->
+        when (voiceState) {
+            VoiceState.COMMAND_LISTENING -> "Ti ascolto… fai la domanda."
+            VoiceState.WAITING_REPLY -> "Sto pensando alla risposta…"
+            VoiceState.SPEAKING -> "Ti rispondo dal telefono."
+            else -> "In ascolto col microfono del telefono: di' «hey nokk» e fai la domanda."
+        }
     voiceState == VoiceState.COMMAND_LISTENING -> "Ti ascolto… fai la domanda."
     voiceState == VoiceState.WAITING_REPLY -> "Sto pensando alla risposta…"
-    voiceState == VoiceState.SPEAKING -> "Ti rispondo nelle cuffie."
-    else -> "In ascolto con le cuffie: di' «hey nokk» e fai la domanda."
+    voiceState == VoiceState.SPEAKING -> if (inputs.hasHeadphones) "Ti rispondo nelle cuffie." else "Ti rispondo dal telefono."
+    else -> if (inputs.hasHeadphones) "In ascolto con le cuffie: di' «hey nokk» e fai la domanda." else "In ascolto col microfono del telefono: di' «hey nokk» e fai la domanda."
 }
