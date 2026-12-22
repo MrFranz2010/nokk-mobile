@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NOKK · Posizione in diretta</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    #map { height: 100vh; width: 100%; }
+    #status { position: fixed; top: 10px; left: 10px; z-index: 1000; background: #fff; padding: 8px 12px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,.2); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div id="status">In attesa della posizione…</div>
+  <div id="map"></div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const topic = params.get('topic');
+    const status = document.getElementById('status');
+    const map = L.map('map').setView([45.9, 7.6], 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    const track = [];
+    let marker = null;
+    let polyline = null;
+
+    function updateStatus(text) { status.textContent = text; }
+
+    if (!topic || topic.length < 10) {
+      updateStatus('Link non valido: manca il canale.');
+    } else {
+      const es = new EventSource('https://ntfy.sh/' + encodeURIComponent(topic) + '/sse');
+      es.onmessage = function (e) {
+        let data;
+        try { data = JSON.parse(e.data); } catch (err) { return; }
+        if (data.done) {
+          updateStatus('Condivisione terminata. Ultima posizione mostrata.');
+          es.close();
+          return;
+        }
+        if (typeof data.lat !== 'number' || typeof data.lon !== 'number') return;
+        const latlng = [data.lat, data.lon];
+        track.push(latlng);
+        if (!marker) {
+          marker = L.marker(latlng).addTo(map);
+          map.setView(latlng, 14);
+        } else {
+          marker.setLatLng(latlng);
+        }
+        if (!polyline) {
+          polyline = L.polyline(track, { color: '#1976d2' }).addTo(map);
+        } else {
+          polyline.setLatLngs(track);
+        }
+        map.panTo(latlng);
+        const speed = (typeof data.speed === 'number') ? (data.speed * 3.6).toFixed(1) + ' km/h' : '';
+        const alt = (typeof data.alt === 'number') ? Math.round(data.alt) + ' m' : '';
+        updateStatus('Posizione aggiornata' + (alt ? ' · ' + alt : '') + (speed ? ' · ' + speed : ''));
+      };
+      es.onerror = function () {
+        updateStatus('Connessione persa, riprovo…');
+      };
+    }
+  </script>
+</body>
+</html>

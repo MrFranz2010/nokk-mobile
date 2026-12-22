@@ -28,6 +28,9 @@ import androidx.core.content.ContextCompat
 import com.nokk.mobile.MainActivity
 import com.nokk.mobile.NokkApplication
 import com.nokk.mobile.data.SkiStore
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
+import com.nokk.mobile.ski.SkiLiveShare
 import com.nokk.mobile.voice.VoiceHost
 import com.nokk.mobile.voice.VoiceState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,6 +127,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     private var lastGpsAltitude: Double? = null
     private var barometerSamples = 0
     private var voiceHost: VoiceHost? = null
+    private val serviceScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
 
     private val ticker = object : Runnable {
         override fun run() {
@@ -295,6 +299,16 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         SkiLive.finish()
         com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
+        val shareState = SkiLiveShare.state.value
+        if (shareState.sharing && shareState.topic != null) {
+            val app = application as? NokkApplication
+            if (app?.prefs?.locationSharing == true) {
+                serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    sendShareMessage(shareState.topic!!, SkiLiveShare.buildDoneMessage(System.currentTimeMillis()))
+                }
+            }
+            SkiLiveShare.stopSharing()
+        }
         if (saved != null) notifySaved(saved)
         stopSelf()
     }
@@ -332,6 +346,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             SkiLive.finish()
         com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         }
+        serviceScope.cancel()
         super.onDestroy()
     }
 
@@ -357,6 +372,18 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         SkiLive.addPoint(point)
         com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         updateNotification()
+        val shareState = SkiLiveShare.state.value
+        val app = application as? com.nokk.mobile.NokkApplication
+        if (shareState.sharing && shareState.topic != null && app?.prefs?.locationSharing == true) {
+            val now = System.currentTimeMillis()
+            if (SkiLiveShare.shouldSend(now, shareState.lastSentMs)) {
+                val msg = SkiLiveShare.buildMessage(
+                    point.lat, point.lon, point.altitudeM, point.speedMps?.toDouble(), now,
+                )
+                serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) { sendShareMessage(shareState.topic!!, msg) }
+                SkiLiveShare.markSent(now)
+            }
+        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -501,6 +528,19 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     }
 
     private var lastNotificationMs = 0L
+
+    private fun sendShareMessage(topic: String, message: String) {
+        runCatching {
+            val url = java.net.URL("https://ntfy.sh/$topic")
+            val conn = url.openConnection() as java.net.HttpURLConnection
+            conn.requestMethod = "POST"
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(message.toByteArray(Charsets.UTF_8)) }
+            conn.responseCode
+            conn.disconnect()
+        }
+    }
 
     private fun updateNotification(force: Boolean = false) {
         val now = System.currentTimeMillis()

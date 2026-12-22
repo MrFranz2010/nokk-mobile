@@ -74,6 +74,7 @@ import com.nokk.mobile.ski.SkiPisteService
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ski.SkiWeatherParser
 import com.nokk.mobile.ski.SkiOfflineMap
+import com.nokk.mobile.ski.SkiLiveShare
 import com.nokk.mobile.ski.encodeWeather
 import com.nokk.mobile.ski.SkiStats
 import com.nokk.mobile.voice.VoiceState
@@ -122,6 +123,7 @@ private fun voiceStateLabel(state: VoiceState): String = when (state) {
 fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
     val context = LocalContext.current
     val offlineMap by SkiOfflineMap.state.collectAsStateWithLifecycle()
+    val shareState by SkiLiveShare.state.collectAsStateWithLifecycle()
     val live by SkiLive.state.collectAsStateWithLifecycle()
     var hasLocation by remember { mutableStateOf(hasFineLocation(context)) }
     var notifOk by remember { mutableStateOf(hasNotifications(context)) }
@@ -330,6 +332,28 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
+                }
+
+                if (live.recording) {
+                    Spacer(Modifier.height(8.dp))
+                    if (!state.locationSharing) {
+                        Text("Attiva «Condivisione posizione Sci» in Impostazioni per condividere.", style = MaterialTheme.typography.bodySmall)
+                    } else if (!shareState.sharing) {
+                        Button(onClick = {
+                            val topic = SkiLiveShare.startSharing()
+                            val link = SkiLiveShare.buildLink(topic)
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, link)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "Condividi posizione"))
+                        }) { Text("Condividi la mia posizione") }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Condivisione attiva", style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(onClick = { SkiLiveShare.stopSharing() }) { Text("Ferma condivisione") }
+                        }
+                    }
                 }
 
                 if (live.recording) {

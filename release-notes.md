@@ -1,3 +1,16 @@
+NOKK Mobile 1.30
+
+Condivisione posizione Sci:
+
+- In Sci, durante una sessione, c'è «Condividi la mia posizione»: crea un link e apre il menu di condivisione Android (WhatsApp, messaggi, ecc.).
+- L'app invia la posizione al canale ogni 20 secondi circa (latitudine, longitudine, quota, velocità, ora) finché la sessione è attiva o finché non fermi la condivisione.
+- L'amico apre il link in una pagina web in italiano che mostra la posizione su mappa e la traccia, aggiornandosi da sola. Se la sessione è finita dice «condivisione terminata».
+- Niente account, login o chiavi: usa il servizio pubblico e gratuito ntfy.sh; il canale è un codice casuale lungo.
+- Interruttore in Impostazioni «Condivisione posizione Sci», spento di default: se spento non parte nessun invio.
+- Gestione dei casi brutti: rete assente, link sbagliato, nessun crash, nessun invio se la condivisione è spenta.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.29
 
 Notifica sessione Sci:

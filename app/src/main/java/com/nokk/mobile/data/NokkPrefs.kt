@@ -181,6 +181,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_VOICE_ASSISTANT, value).apply()
         }
 
+    /** Condivisione posizione Sci con un link (ntfy.sh, senza login). */
+    var locationSharing: Boolean
+        get() = prefs.getBoolean(KEY_LOCATION_SHARING, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LOCATION_SHARING, value).apply()
+        }
+
     /** Ascolto di "hey nokk" con le cuffie collegate, anche fuori dallo Sci. */
     var headsetVoice: Boolean
         get() = prefs.getBoolean(KEY_HEADSET_VOICE, true)
@@ -279,6 +286,7 @@ class NokkPrefs(context: Context) {
         const val KEY_SKI_CHAT_CONTEXT = "ski_chat_context"
         const val KEY_VOICE_ASSISTANT = "voice_assistant"
         const val KEY_HEADSET_VOICE = "headset_voice"
+    const val KEY_LOCATION_SHARING = "location_sharing"
     const val KEY_PHONE_VOICE = "phone_voice"
         const val KEY_WAKE_WORD_SOUND = "wake_word_sound"
     const val KEY_SHORT_VOICE_REPLY = "short_voice_reply"

@@ -2323,6 +2323,19 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Condivisione posizione Sci",
+                detail = "Durante una sessione Sci crea un link da inviare a un amico: lui vede la tua posizione e la traccia su una pagina web, senza login e senza account. Usa il servizio pubblico ntfy.sh. Spento di default.",
+            ) {
+                Switch(
+                    checked = state.locationSharing,
+                    onCheckedChange = viewModel::setLocationSharing,
+                )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Ascolta anche senza cuffie",
                 detail = "Usa il microfono del telefono per «hey nokk» anche senza cuffie collegate: NOKK si comporta come un assistente vocale. Con cuffie collegate si usa il loro microfono. Serve il modello voce italiano e il permesso microfono. Per la batteria resta spento se non serve.",
             ) {

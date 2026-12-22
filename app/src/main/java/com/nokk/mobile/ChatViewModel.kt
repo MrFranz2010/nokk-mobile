@@ -54,6 +54,7 @@ import com.nokk.mobile.voice.OfflineVoiceAnswer
 import com.nokk.mobile.ui.archiveSignatureDigests
 import com.nokk.mobile.ui.installedSignatureDigests
 import com.nokk.mobile.ski.SkiOuting
+import com.nokk.mobile.ski.SkiLiveShare
 import com.nokk.mobile.ski.skiChatContext
 import com.nokk.mobile.voice.HeadsetVoiceService
 import com.nokk.mobile.notify.cancelApprovalNotification
@@ -140,6 +141,7 @@ data class UiState(
     val voiceAssistant: Boolean = true,
     val headsetVoice: Boolean = true,
     val phoneVoice: Boolean = false,
+    val locationSharing: Boolean = false,
     val shortVoiceReply: Boolean = true,
     val wakeWordSound: Boolean = true,
     val localModelEnabled: Boolean = false,
@@ -208,6 +210,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 voiceAssistant = prefs.voiceAssistant,
                 headsetVoice = prefs.headsetVoice,
                 phoneVoice = prefs.phoneVoice,
+                locationSharing = prefs.locationSharing,
                 shortVoiceReply = prefs.shortVoiceReply,
                 wakeWordSound = prefs.wakeWordSound,
                 localModelEnabled = prefs.localModelEnabled,
@@ -1442,6 +1445,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setVoiceAssistant(on: Boolean) {
         prefs.voiceAssistant = on
         _state.update { it.copy(voiceAssistant = on) }
+    }
+
+    /** Accende o spegne la condivisione posizione Sci. */
+    fun setLocationSharing(on: Boolean) {
+        prefs.locationSharing = on
+        _state.update { it.copy(locationSharing = on) }
+        if (!on) SkiLiveShare.stopSharing()
     }
 
     /** Accende o spegne «hey nokk» con le cuffie collegate, anche fuori dallo Sci. */
