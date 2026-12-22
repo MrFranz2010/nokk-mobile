@@ -188,6 +188,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_LOCATION_SHARING, value).apply()
         }
 
+    /** Mostra sempre la voce Sci nella barra in basso. */
+    var skiAlwaysInBar: Boolean
+        get() = prefs.getBoolean(KEY_SKI_ALWAYS_BAR, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_SKI_ALWAYS_BAR, value).apply()
+        }
+
     /** Ascolto di "hey nokk" con le cuffie collegate, anche fuori dallo Sci. */
     var headsetVoice: Boolean
         get() = prefs.getBoolean(KEY_HEADSET_VOICE, true)
@@ -287,6 +294,7 @@ class NokkPrefs(context: Context) {
         const val KEY_VOICE_ASSISTANT = "voice_assistant"
         const val KEY_HEADSET_VOICE = "headset_voice"
     const val KEY_LOCATION_SHARING = "location_sharing"
+    const val KEY_SKI_ALWAYS_BAR = "ski_always_bar"
     const val KEY_PHONE_VOICE = "phone_voice"
         const val KEY_WAKE_WORD_SOUND = "wake_word_sound"
     const val KEY_SHORT_VOICE_REPLY = "short_voice_reply"

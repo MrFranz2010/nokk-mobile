@@ -31,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -129,12 +130,22 @@ import com.nokk.mobile.data.ChatMessage
 import com.nokk.mobile.data.Conversation
 import com.nokk.mobile.data.approvalCardFromMessage
 import com.nokk.mobile.data.eyeSummary
+import com.nokk.mobile.data.ApprovalRequest
 
 private val AccentGradient = listOf(Color(0xFF9A8CFF), Color(0xFF5FD3C4))
 
 @Composable
 fun NokkApp(viewModel: ChatViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val skiLive by com.nokk.mobile.ski.SkiLive.state.collectAsStateWithLifecycle()
+    val showSkiTab = com.nokk.mobile.ski.shouldShowSkiTab(
+        alwaysShow = state.skiAlwaysInBar,
+        sessionActive = skiLive.recording,
+        month = java.time.LocalDate.now().monthValue,
+    )
+    androidx.compose.runtime.LaunchedEffect(showSkiTab) {
+        if (!showSkiTab && state.tab == ChatViewModel.TAB_SCI) viewModel.setTab(ChatViewModel.TAB_CHAT)
+    }
     if (!state.loggedIn) {
         LoginScreen(state, onLogin = viewModel::login)
         return
@@ -186,28 +197,19 @@ fun NokkApp(viewModel: ChatViewModel) {
                         colors = navColors(),
                     )
                 }
-                NavigationBarItem(
-                    selected = state.tab == ChatViewModel.TAB_SCI,
-                    onClick = { viewModel.setTab(ChatViewModel.TAB_SCI) },
-                    icon = { Icon(Icons.Filled.Place, contentDescription = null) },
-                    label = { Text("Sci") },
-                    colors = navColors(),
-                )
-                NavigationBarItem(
-                    selected = state.tab == ChatViewModel.TAB_EYE,
-                    onClick = { viewModel.setTab(ChatViewModel.TAB_EYE) },
-                    icon = {
-                        BadgedBox(
-                            badge = {
-                                if (attention > 0) Badge { Text("$attention") }
-                            },
-                        ) {
-                            Icon(Icons.Filled.Star, contentDescription = null)
-                        }
-                    },
-                    label = { Text("Occhio") },
-                    colors = navColors(),
-                )
+                if (com.nokk.mobile.ski.shouldShowSkiTab(
+                        alwaysShow = state.skiAlwaysInBar,
+                        sessionActive = skiLive.recording,
+                        month = java.time.LocalDate.now().monthValue,
+                    )) {
+                    NavigationBarItem(
+                        selected = state.tab == ChatViewModel.TAB_SCI,
+                        onClick = { viewModel.setTab(ChatViewModel.TAB_SCI) },
+                        icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                        label = { Text("Sci") },
+                        colors = navColors(),
+                    )
+                }
                 NavigationBarItem(
                     selected = state.tab == ChatViewModel.TAB_SETTINGS,
                     onClick = { viewModel.setTab(ChatViewModel.TAB_SETTINGS) },
@@ -225,7 +227,6 @@ fun NokkApp(viewModel: ChatViewModel) {
                     ChatViewModel.TAB_CHAT -> ChatScreen(state, viewModel)
                     ChatViewModel.TAB_PLAN -> PlanScreen(state, viewModel)
                     ChatViewModel.TAB_BOTS -> BotsScreen(state, viewModel)
-                    ChatViewModel.TAB_EYE -> EyeScreen(state, viewModel)
                     ChatViewModel.TAB_SCI -> SkiScreen(state, viewModel)
                     else -> SettingsScreen(state, viewModel)
                 }
@@ -1218,6 +1219,19 @@ private fun BotsScreen(state: UiState, viewModel: ChatViewModel) {
         }
         state.botNotice?.let { notice -> NoticeCard(notice) { viewModel.dismissBotNotice() } }
         state.pipelineNotice?.let { notice -> NoticeCard(notice) { viewModel.dismissBotNotice() } }
+        state.approvalNotice?.let { message -> Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        state.approvalError?.let { message -> Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        if (state.pendingApprovals.isNotEmpty()) {
+            SectionTitle("Approvazioni in attesa")
+            state.pendingApprovals.forEach { request ->
+                ApprovalRow(
+                    request = request,
+                    busy = request.actionId in state.approvalBusy,
+                    onApprove = { viewModel.respondApproval(null, request, true) },
+                    onReject = { viewModel.respondApproval(null, request, false) },
+                )
+            }
+        }
         state.botsError?.let { error -> ErrorLine(error) }
 
         if (state.botSection == 0) {
@@ -2323,6 +2337,19 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Mostra sempre Sci nella barra",
+                detail = "Tiene la voce Sci nella barra in basso anche fuori stagione. Spento di default.",
+            ) {
+                Switch(
+                    checked = state.skiAlwaysInBar,
+                    onCheckedChange = viewModel::setSkiAlwaysInBar,
+                )
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Condivisione posizione Sci",
                 detail = "Durante una sessione Sci crea un link da inviare a un amico: lui vede la tua posizione e la traccia su una pagina web, senza login e senza account. Usa il servizio pubblico ntfy.sh. Spento di default.",
             ) {
@@ -2478,16 +2505,7 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                     append(" · ${if (state.loggedIn) state.baseUrl else "non collegato"}")
                     if (state.outboxCount > 0) append(" · ${state.outboxCount} messaggi in attesa")
                 },
-            ) {
-                TextButton(
-                    onClick = {
-                        viewModel.refreshEye()
-                        viewModel.setTab(ChatViewModel.TAB_EYE)
-                    },
-                ) {
-                    Text("Apri Occhio")
-                }
-            }
+            ) { }
         }
 
         SettingsCard {
@@ -2918,5 +2936,81 @@ private fun SettingsRow(
             )
         }
         trailing()
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 6.dp),
+    )
+}
+
+@Composable
+private fun ApprovalRow(
+    request: ApprovalRequest,
+    busy: Boolean,
+    onApprove: () -> Unit,
+    onReject: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+        ),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp)) {
+            Text(
+                "NOKK chiede di eseguire un comando",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    request.command.ifBlank { "Comando non indicato" },
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 4,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+            }
+            if (request.workspace.isNotBlank()) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Cartella di lavoro: ${request.workspace}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(
+                    onClick = onReject,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text("Rifiuta") }
+                Button(
+                    onClick = onApprove,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(12.dp),
+                ) { Text(if (busy) "Invio…" else "Approva") }
+            }
+        }
     }
 }

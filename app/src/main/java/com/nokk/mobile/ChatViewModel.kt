@@ -142,6 +142,7 @@ data class UiState(
     val headsetVoice: Boolean = true,
     val phoneVoice: Boolean = false,
     val locationSharing: Boolean = false,
+    val skiAlwaysInBar: Boolean = false,
     val shortVoiceReply: Boolean = true,
     val wakeWordSound: Boolean = true,
     val localModelEnabled: Boolean = false,
@@ -211,6 +212,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 headsetVoice = prefs.headsetVoice,
                 phoneVoice = prefs.phoneVoice,
                 locationSharing = prefs.locationSharing,
+                skiAlwaysInBar = prefs.skiAlwaysInBar,
                 shortVoiceReply = prefs.shortVoiceReply,
                 wakeWordSound = prefs.wakeWordSound,
                 localModelEnabled = prefs.localModelEnabled,
@@ -498,7 +500,6 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             }
             TAB_PLAN -> refreshPlanner()
             TAB_BOTS -> refreshBots()
-            TAB_EYE -> refreshEye()
             TAB_SCI -> refreshSki()
             TAB_SETTINGS -> {
                 loadProviderSettings()
@@ -1445,6 +1446,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setVoiceAssistant(on: Boolean) {
         prefs.voiceAssistant = on
         _state.update { it.copy(voiceAssistant = on) }
+    }
+
+    /** Accende o spegne la voce Sci sempre nella barra. */
+    fun setSkiAlwaysInBar(on: Boolean) {
+        prefs.skiAlwaysInBar = on
+        _state.update { it.copy(skiAlwaysInBar = on) }
     }
 
     /** Accende o spegne la condivisione posizione Sci. */

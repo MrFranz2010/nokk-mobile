@@ -120,10 +120,6 @@ class MainActivity : ComponentActivity() {
                         viewModel.setTab(ChatViewModel.TAB_BOTS)
                         viewModel.setBotSection(1)
                     }
-                    "eye", "occhio" -> {
-                        viewModel.setTab(ChatViewModel.TAB_EYE)
-                        viewModel.refreshEye()
-                    }
                     "planner", "plan" -> viewModel.setTab(ChatViewModel.TAB_PLAN)
                     "ski", "sci" -> {
                         viewModel.setTab(ChatViewModel.TAB_SCI)

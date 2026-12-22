@@ -1,3 +1,14 @@
+NOKK Mobile 1.31
+
+Barra in basso:
+
+- Tolta la sezione «Occhio» dalla barra e dalle schermate. Le approvazioni in attesa sono ora nella scheda Bot.
+- La voce «Sci» compare da sola quando c'è una sessione Sci attiva o in stagione (dicembre-aprile). Fuori da questi casi sparisce dalla barra.
+- In Impostazioni c'è «Mostra sempre Sci nella barra» per tenerla accesa tutto l'anno.
+- Widget home, scorciatoie dell'icona e notifiche di sessione restano come sono.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.30
 
 Condivisione posizione Sci:
