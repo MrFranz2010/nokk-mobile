@@ -1,3 +1,14 @@
+NOKK Mobile 1.28
+
+Mappa Sci offline:
+
+- Nuova sezione in Sci «Mappa offline»: scarica la zona intorno alla tua posizione (circa 5 km) per usarla in montagna senza rete. Il download mostra progresso e peso stimato.
+- Le zone scaricate si usano da sole quando non c'è rete; stato chiaro «Zone scaricate» e spazio usato.
+- Puoi cancellare le zone per liberare spazio; se il download si interrompe o manca spazio, la zona non viene segnata come scaricata.
+- Sessione, tap sulle piste e meteo (cache) continuano a funzionare come ora.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.27
 
 Risposta breve a voce:

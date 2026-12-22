@@ -73,6 +73,7 @@ import com.nokk.mobile.ski.SkiPisteInfo
 import com.nokk.mobile.ski.SkiPisteService
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ski.SkiWeatherParser
+import com.nokk.mobile.ski.SkiOfflineMap
 import com.nokk.mobile.ski.encodeWeather
 import com.nokk.mobile.ski.SkiStats
 import com.nokk.mobile.voice.VoiceState
@@ -120,6 +121,7 @@ private fun voiceStateLabel(state: VoiceState): String = when (state) {
 @Composable
 fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
     val context = LocalContext.current
+    val offlineMap by SkiOfflineMap.state.collectAsStateWithLifecycle()
     val live by SkiLive.state.collectAsStateWithLifecycle()
     var hasLocation by remember { mutableStateOf(hasFineLocation(context)) }
     var notifOk by remember { mutableStateOf(hasNotifications(context)) }
@@ -563,6 +565,62 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(8.dp))
+                Card {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("Mappa offline", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (offlineMap.hasOffline)
+                                "Zone scaricate: ${offlineMap.zones.size} · spazio ${offlineMap.totalBytes / (1024 * 1024)} MB. La mappa usa i dati scaricati quando non c'è rete."
+                            else "Nessuna zona scaricata: in montagna scarica prima la zona.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        if (offlineMap.status == com.nokk.mobile.ski.OfflineDownloadStatus.DOWNLOADING) {
+                            Spacer(Modifier.height(6.dp))
+                            androidx.compose.material3.LinearProgressIndicator(progress = { offlineMap.progress / 100f }, modifier = Modifier.fillMaxWidth())
+                            Text("Download ${offlineMap.progress}%", style = MaterialTheme.typography.labelSmall)
+                        }
+                        offlineMap.error?.let {
+                            Spacer(Modifier.height(6.dp))
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = {
+                                val last = live.points.lastOrNull()
+                                val latLon = if (last != null) last.lat to last.lon
+                                else {
+                                    val lm = context.getSystemService(android.location.LocationManager::class.java)
+                                    val loc = lm?.getLastKnownLocation(android.location.LocationManager.GPS_PROVIDER)
+                                        ?: lm?.getLastKnownLocation(android.location.LocationManager.NETWORK_PROVIDER)
+                                    loc?.latitude to loc?.longitude
+                                }
+                                val lat = latLon?.first
+                                val lon = latLon?.second
+                                if (lat == null || lon == null) {
+                                    Toast.makeText(context, "Posizione non disponibile: accendi il GPS.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    scope.launch {
+                                        val d = 0.05
+                                        SkiOfflineMap.downloadZone(context, lat - d, lat + d, lon - d, lon + d, 10.0, 15.0, "Zona")
+                                    }
+                                }
+                            }, enabled = offlineMap.status != com.nokk.mobile.ski.OfflineDownloadStatus.DOWNLOADING) {
+                                Text("Scarica zona intorno a me")
+                            }
+                            if (offlineMap.hasOffline) {
+                                OutlinedButton(onClick = {
+                                    offlineMap.zones.forEach { SkiOfflineMap.deleteZone(context, it.id) }
+                                }) { Text("Cancella zone") }
+                            }
+                        }
+                        Text(
+                            "Stima zona ~5 km: ${SkiOfflineMap.estimateSizeBytes(0.0,0.0,0.0,0.0,10.0,15.0)/ (1024*1024)} MB (indicativa).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
             }
         },
