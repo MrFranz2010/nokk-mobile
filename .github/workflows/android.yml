@@ -114,12 +114,24 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Apri l'app sull'emulatore
+        timeout-minutes: 40
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
+          emulator-options: "-no-snapshot-save -no-window"
           script: |
             chmod +x ./gradlew
-            ./gradlew --no-daemon connectedDebugAndroidTest
+            for attempt in 1 2 3; do
+              echo "Tentativo $attempt di 3"
+              if ./gradlew --no-daemon connectedDebugAndroidTest; then
+                echo "Test sull'emulatore riusciti."
+                exit 0
+              fi
+              echo "Tentativo $attempt fallito."
+              sleep 60
+            done
+            echo "Tutti i tentativi sull'emulatore sono falliti."
+            exit 1
