@@ -1,3 +1,15 @@
+NOKK Mobile 1.35
+
+Modello locale isolato:
+
+- Il modello locale ora gira in un processo Android separato (`:llm`). Se il motore nativo va in crash, muore solo quel processo: la chat resta aperta e mostra «Modello locale non disponibile».
+- Se il processo del modello non risponde o è morto, il modello viene disabilitato e non viene riprovato a ogni messaggio.
+- Risposte locali senza modello AI per ora, data, batteria e posizione (se disponibile). «Che ore sono» risponde sempre, anche senza modello.
+- In Impostazioni aggiunto «Condividi log» e «Svuota log» per mandare il log degli errori.
+- Log delle eccezioni non catturate su file.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.34
 
 Modello locale (correzione crash):

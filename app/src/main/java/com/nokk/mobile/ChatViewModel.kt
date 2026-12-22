@@ -1547,10 +1547,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     /** Costruisce una risposta locale quando il server non è raggiungibile. */
     private suspend fun buildOfflineReply(question: String): String {
         val weather = decodeWeather(application.prefs.weatherCache)
+        val batteryPercent = runCatching {
+            val bm = application.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager
+            bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        }.getOrNull()
+        val locationText = runCatching {
+            if (androidx.core.content.ContextCompat.checkSelfPermission(
+                    application,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                val lm = application.getSystemService(android.content.Context.LOCATION_SERVICE) as android.location.LocationManager
+                listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER)
+                    .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+                    .firstOrNull()
+                    ?.let { "lat ${it.latitude}, lon ${it.longitude}" }
+            } else null
+        }.getOrNull()
         val context = OfflineVoiceAnswer.Context(
             nowMillis = System.currentTimeMillis(),
             outings = skiStore.load(),
             cachedWeather = weather,
+            batteryPercent = batteryPercent,
+            locationText = locationText,
         )
         val rules = OfflineVoiceAnswer.answer(question, context)
         if (rules != null) return rules

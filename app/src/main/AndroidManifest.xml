@@ -83,6 +83,13 @@
             android:foregroundServiceType="microphone"
             android:label="Hey nokk con le cuffie" />
 
+        <!-- Modello locale in processo separato: un crash nativo non chiude l'app. -->
+        <service
+            android:name=".voice.LocalModelService"
+            android:exported="false"
+            android:process=":llm"
+            android:label="Modello locale NOKK" />
+
         <!-- L'APK scaricato in cache viene passato al programma di installazione. -->
         <provider
             android:name="androidx.core.content.FileProvider"

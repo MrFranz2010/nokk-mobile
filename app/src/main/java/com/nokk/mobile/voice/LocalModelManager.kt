@@ -1,17 +1,24 @@
 package com.nokk.mobile.voice
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
+import android.os.Bundle
 import android.os.Handler
+import android.os.IBinder
 import android.os.Looper
+import android.os.Message
+import android.os.Messenger
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 class LocalModelManager(private val context: Context) {
-    private val dir = File(context.filesDir, "local_model")
+    private val appContext = context.applicationContext
+    private val dir = File(appContext.filesDir, "local_model")
     private val _modelFile = File(dir, "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task")
 
     val modelFile: File get() = _modelFile
@@ -19,11 +26,24 @@ class LocalModelManager(private val context: Context) {
         "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task?download=true"
     val sizeLabel: String = "~547 MB"
 
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var engine: LocalModelEngine? = null
-    private var unloadRunnable: Runnable? = null
-    private val executor = Executors.newSingleThreadExecutor()
     @Volatile private var disabled: Boolean = false
+    private var serviceMessenger: Messenger? = null
+    private val connectLatch = CountDownLatch(1)
+    private var pendingLatch: CountDownLatch? = null
+    private var bindStarted = false
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            serviceMessenger = binder?.let { Messenger(it) }
+            connectLatch.countDown()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            serviceMessenger = null
+            disabled = true
+            pendingLatch?.countDown()
+        }
+    }
 
     fun isDownloaded(): Boolean = _modelFile.exists() && _modelFile.length() > 0L
 
@@ -34,56 +54,72 @@ class LocalModelManager(private val context: Context) {
     }
 
     fun unload() {
-        synchronized(this) { unloadLocked() }
-    }
-
-    private fun unloadLocked() {
-        engine?.close()
-        engine = null
-        unloadRunnable?.let { mainHandler.removeCallbacks(it) }
-        unloadRunnable = null
-    }
-
-    fun getEngine(): LocalModelEngine? {
-        synchronized(this) { return getEngineLocked() }
-    }
-
-    private fun getEngineLocked(): LocalModelEngine? {
-        if (disabled || !isDownloaded()) return null
-        if (engine == null) {
-            engine = MediaPipeLocalModelEngine(context, _modelFile)
-            if (engine?.isAvailable() != true) {
-                engine?.close()
-                engine = null
-            }
-        }
-        scheduleUnload()
-        return engine
+        // Il motore vive nel processo separato; qui basta segnare che non si
+        // userà più fino al prossimo messaggio.
     }
 
     fun classify(question: String): LocalIntent? {
-        return try {
-            executor.submit(Callable<LocalIntent?> {
-                synchronized(this) {
-                    if (disabled) return@Callable null
-                    val e = getEngineLocked() ?: return@Callable null
-                    val result = e.classify(question)
-                    scheduleUnload()
-                    result
-                }
-            }).get()
-        } catch (t: Throwable) {
+        if (disabled || !isDownloaded()) return null
+        if (!ensureBound()) {
             disabled = true
-            synchronized(this) { unloadLocked() }
+            return null
+        }
+        val messenger = serviceMessenger ?: run {
+            disabled = true
+            return null
+        }
+        val latch = CountDownLatch(1)
+        pendingLatch = latch
+        var result: LocalIntent? = null
+        var failed = false
+        val replyHandler = Handler(Looper.getMainLooper()) { msg ->
+            if (msg.what == LocalModelService.MSG_RESULT) {
+                val ordinal = msg.data?.getInt(LocalModelService.EXTRA_INTENT, -1) ?: -1
+                result = if (ordinal in LocalIntent.values().indices) LocalIntent.values()[ordinal] else null
+            } else {
+                failed = true
+            }
+            latch.countDown()
+            true
+        }
+        val replyMessenger = Messenger(replyHandler)
+        val request = Message.obtain(null, LocalModelService.MSG_CLASSIFY).apply {
+            data = Bundle().apply { putString(LocalModelService.EXTRA_QUESTION, question) }
+            replyTo = replyMessenger
+        }
+        return try {
+            messenger.send(request)
+            val ok = latch.await(15, TimeUnit.SECONDS)
+            pendingLatch = null
+            if (!ok || failed || disabled) {
+                disabled = true
+                null
+            } else {
+                result
+            }
+        } catch (t: Throwable) {
+            pendingLatch = null
+            disabled = true
             null
         }
     }
 
-    private fun scheduleUnload() {
-        unloadRunnable?.let { mainHandler.removeCallbacks(it) }
-        val r = Runnable { unload() }
-        unloadRunnable = r
-        mainHandler.postDelayed(r, 60_000L)
+    private fun ensureBound(): Boolean {
+        if (serviceMessenger != null) return true
+        synchronized(this) {
+            if (serviceMessenger != null) return true
+            if (disabled) return false
+            if (!bindStarted) {
+                bindStarted = true
+                val intent = Intent(appContext, LocalModelService::class.java)
+                appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            }
+        }
+        return try {
+            connectLatch.await(10, TimeUnit.SECONDS) && serviceMessenger != null
+        } catch (_: InterruptedException) {
+            false
+        }
     }
 
     suspend fun download(

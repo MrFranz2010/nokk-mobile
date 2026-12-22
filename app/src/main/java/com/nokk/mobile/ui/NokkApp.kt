@@ -2439,6 +2439,34 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         }
 
         SettingsCard {
+            Text("Log errori", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Se l'app si chiude da sola, puoi condividere qui il log degli ultimi errori per mandarmelo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+            val logContext = LocalContext.current
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val file = com.nokk.mobile.data.ErrorLog.fileForShare(logContext)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        logContext,
+                        "${logContext.packageName}.updates",
+                        file,
+                    )
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    logContext.startActivity(Intent.createChooser(intent, "Condividi log"))
+                }) { Text("Condividi log") }
+                Button(onClick = { com.nokk.mobile.data.ErrorLog.clear(logContext) }) { Text("Svuota log") }
+            }
+        }
+
+        SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Voce in cuffia (hey nokk)",

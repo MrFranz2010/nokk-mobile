@@ -25,6 +25,8 @@ object OfflineVoiceAnswer {
         val outings: List<SkiOuting> = emptyList(),
         val cachedWeather: SkiWeather? = null,
         val weather: SkiWeather? = null,
+        val batteryPercent: Int? = null,
+        val locationText: String? = null,
     ) {
         val weatherOrNull: SkiWeather? get() = cachedWeather ?: weather
     }
@@ -40,6 +42,9 @@ object OfflineVoiceAnswer {
     )
 
     private val timeKeywords = listOf("ora", "ore", "adesso", "attuale", "che ora")
+    private val dateKeywords = listOf("data", "giorno", "giornata", "che giorno", "che data")
+    private val batteryKeywords = listOf("batteria")
+    private val locationKeywords = listOf("dove sono", "posizione", "dove mi trovo")
 
     private val weatherKeywords = listOf(
         "meteo", "temperatura", "vento", "neve", "cielo", "gradi", "tempo",
@@ -51,6 +56,10 @@ object OfflineVoiceAnswer {
         "ultima", "discese", "durata", "statistiche", "dati", "velocità massima",
         "velocita massima", "media", "massima", "minima", "percorso",
     )
+
+    private fun isDateQuestion(q: String): Boolean =
+        q.contains("che giorno") || q.contains("che data") ||
+            q.split(" ").any { it == "giorno" || it == "data" }
 
     private fun normalize(q: String): String =
         q.lowercase()
@@ -64,8 +73,11 @@ object OfflineVoiceAnswer {
         if (q.isBlank()) return false
         if (nonAnswerable.any { q.contains(it) }) return false
         return timeKeywords.any { q.contains(it) } ||
+            isDateQuestion(q) ||
             weatherKeywords.any { q.contains(it) } ||
-            skiKeywords.any { q.contains(it) }
+            skiKeywords.any { q.contains(it) } ||
+            batteryKeywords.any { q.contains(it) } ||
+            locationKeywords.any { q.contains(it) }
     }
 
     /**
@@ -118,14 +130,30 @@ object OfflineVoiceAnswer {
         if (!isOfflineAnswerable(question)) return null
         val q = normalize(question)
         val timeIntent = timeKeywords.any { q.contains(it) }
+        val dateIntent = isDateQuestion(q)
         val weatherIntent = weatherKeywords.any { q.contains(it) }
-        val skiIntent = skiKeywords.any { q.contains(it) } || (!timeIntent && !weatherIntent)
+        val batteryIntent = batteryKeywords.any { q.contains(it) }
+        val locationIntent = locationKeywords.any { q.contains(it) }
+        val skiIntent = skiKeywords.any { q.contains(it) } || (!timeIntent && !dateIntent && !weatherIntent && !batteryIntent && !locationIntent)
 
         val parts = ArrayList<String>()
         if (timeIntent) {
             val time = DateTimeFormatter.ofPattern("HH:mm")
                 .format(Instant.ofEpochMilli(context.nowMillis).atZone(ZoneId.systemDefault()).toLocalTime())
             parts.add("Sono le $time.")
+        }
+        if (dateIntent) {
+            val date = DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", Locale.ITALY)
+                .format(Instant.ofEpochMilli(context.nowMillis).atZone(ZoneId.systemDefault()).toLocalDate())
+            parts.add("Oggi è $date.")
+        }
+        if (batteryIntent) {
+            val pct = context.batteryPercent
+            if (pct != null) parts.add("Batteria al $pct%.") else parts.add("Batteria non disponibile offline.")
+        }
+        if (locationIntent) {
+            val loc = context.locationText
+            if (!loc.isNullOrBlank()) parts.add("Posizione: $loc.") else parts.add("Posizione non disponibile offline.")
         }
         if (skiIntent) {
             parts.add(skiSentence(context))

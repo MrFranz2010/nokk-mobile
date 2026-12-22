@@ -22,6 +22,11 @@ class NokkApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            com.nokk.mobile.data.ErrorLog.log(this, "UNCAUGHT", throwable, thread.name)
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
         prefs = NokkPrefs(this)
         client = NokkClient(prefs)
         updater = AppUpdater()
