@@ -1,3 +1,13 @@
+NOKK Mobile 1.21
+
+Risposta offline quando «hey nokk» viene riconosciuto e il PC non è raggiungibile:
+
+- Se il server NOKK non risponde (rete assente, timeout o PC spento), «hey nokk» risponde comunque in locale con i dati già sul telefono: ora attuale, dati dell'uscita sci in corso o dell'ultima uscita (distanza, tempo in movimento, velocità massima, dislivello, quota), e meteo solo se già in cache.
+- Se la domanda riguarda qualcosa che il telefono non può sapere (comandi, calendario, memoria, ricerca), risponde con un messaggio breve: «NOKK sul PC non è raggiungibile, riprova quando è acceso».
+- Invariati: pausa e ripresa della musica, TTS nelle cuffie, comportamento quando il server è raggiungibile, «hey nokk» con e senza cuffie, registrazione Sci, GPX, record, confronto.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.20
 
 Suono di conferma quando «hey nokk» viene riconosciuto:

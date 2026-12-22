@@ -202,6 +202,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putInt(KEY_SKI_AUTO_STOP, value).apply()
         }
 
+    /** Ultimo meteo letto, per le risposte offline (formato compatto). */
+    var weatherCache: String
+        get() = prefs.getString(KEY_WEATHER_CACHE, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_WEATHER_CACHE, value).apply()
+        }
+
     /** Allega i dati sci di oggi e dell'ultima uscita ai messaggi della chat. */
     var skiAttachContext: Boolean
         get() = prefs.getBoolean(KEY_SKI_CHAT_CONTEXT, true)
@@ -246,6 +253,7 @@ class NokkPrefs(context: Context) {
         const val KEY_HEADSET_VOICE = "headset_voice"
         const val KEY_WAKE_WORD_SOUND = "wake_word_sound"
         const val KEY_SKI_AUTO_STOP = "ski_auto_stop_minutes"
+        const val KEY_WEATHER_CACHE = "weather_cache"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */
         const val DEFAULT_UPDATE_CHANNEL =

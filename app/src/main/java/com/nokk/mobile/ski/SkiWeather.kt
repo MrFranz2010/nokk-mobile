@@ -48,6 +48,32 @@ object SkiWeatherParser {
     }
 }
 
+/** Serializza un meteo in una stringa compatta per la cache sul telefono. */
+fun SkiWeather.encodeWeather(): String =
+    listOf(
+        temperatureC?.toString().orEmpty(),
+        windKmh?.toString().orEmpty(),
+        weatherCode?.toString().orEmpty(),
+        snowfallCm?.toString().orEmpty(),
+    ).joinToString("|")
+
+/** Ricostruisce un meteo dalla cache, oppure null se vuota o illeggibile. */
+fun decodeWeather(raw: String): SkiWeather? {
+    if (raw.isBlank()) return null
+    val parts = raw.split("|")
+    if (parts.size < 4) return null
+    val weather = SkiWeather(
+        temperatureC = parts[0].toDoubleOrNull(),
+        windKmh = parts[1].toDoubleOrNull(),
+        weatherCode = parts[2].toIntOrNull(),
+        snowfallCm = parts[3].toDoubleOrNull(),
+    )
+    if (weather.temperatureC == null && weather.windKmh == null &&
+        weather.weatherCode == null && weather.snowfallCm == null
+    ) return null
+    return weather
+}
+
 /** Stati del pannello della sezione Sci, per testare le transizioni. */
 enum class SkiPanelState { BottomCollapsed, BottomExpanded, PisteOpen }
 

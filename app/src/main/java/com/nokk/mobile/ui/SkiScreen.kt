@@ -73,6 +73,7 @@ import com.nokk.mobile.ski.SkiPisteInfo
 import com.nokk.mobile.ski.SkiPisteService
 import com.nokk.mobile.ski.SkiService
 import com.nokk.mobile.ski.SkiWeatherParser
+import com.nokk.mobile.ski.encodeWeather
 import com.nokk.mobile.ski.SkiStats
 import com.nokk.mobile.voice.VoiceState
 import com.nokk.mobile.ski.compareOutings
@@ -603,6 +604,8 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                                     pisteLoading = false
                                     scope.launch {
                                         val w = SkiPisteService.fetchWeather(geom[geom.size / 2].lat, geom[geom.size / 2].lon)
+                                        (context.applicationContext as? com.nokk.mobile.NokkApplication)?.prefs?.weatherCache =
+                                            w?.encodeWeather().orEmpty()
                                         selectedPiste = selectedPiste?.copy(
                                             weather = w,
                                             weatherError = if (w == null) "Meteo non disponibile: controlla la rete." else null,

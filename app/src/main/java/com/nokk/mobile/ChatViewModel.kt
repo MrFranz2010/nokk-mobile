@@ -44,7 +44,10 @@ import com.nokk.mobile.data.removePending
 import com.nokk.mobile.data.SessionExpired
 import com.nokk.mobile.data.normaliseBaseUrl
 import com.nokk.mobile.data.providerFormProblem
+import com.nokk.mobile.ski.SkiWeather
+import com.nokk.mobile.ski.decodeWeather
 import com.nokk.mobile.ui.ThemeChoice
+import com.nokk.mobile.voice.OfflineVoiceAnswer
 import com.nokk.mobile.ui.archiveSignatureDigests
 import com.nokk.mobile.ui.installedSignatureDigests
 import com.nokk.mobile.ski.SkiOuting
@@ -1420,6 +1423,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(skiAutoStopMinutes = minutes) }
     }
 
+    /** Costruisce una risposta locale quando il server non è raggiungibile. */
+    private fun buildOfflineReply(question: String): String {
+        val weather = decodeWeather(application.prefs.weatherCache)
+        val context = OfflineVoiceAnswer.Context(
+            nowMillis = System.currentTimeMillis(),
+            outings = skiStore.load(),
+            cachedWeather = weather,
+        )
+        return OfflineVoiceAnswer.answer(question, context)
+            ?: OfflineVoiceAnswer.NOT_REACHABLE
+    }
+
     /**
      * Domanda fatta a voce durante lo Sci: usa la stessa chat e lo stesso
      * contesto sci, salva domanda e risposta nella conversazione aperta e
@@ -1467,6 +1482,28 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     onApprovalGone = { request -> closeApproval(chatId, request) },
                 )
                 if (outcome.error != null) {
+                    val unreachable = outcome.error.contains("raggiungibile", ignoreCase = true) ||
+                        outcome.error.contains("rete", ignoreCase = true) ||
+                        outcome.error.contains("timeout", ignoreCase = true)
+                    if (unreachable) {
+                        val reply = buildOfflineReply(message)
+                        val updated = _state.value.conversations.map { conversation ->
+                            if (conversation.id == chatId) {
+                                conversation.copy(
+                                    messages = conversation.messages + ChatMessage("assistant", reply),
+                                    updatedAt = System.currentTimeMillis(),
+                                )
+                            } else {
+                                conversation
+                            }
+                        }
+                        persistConversations(updated, _state.value.activeChatId)
+                        _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
+                        prefs.lastReply = reply
+                        refreshWidgets()
+                        callback(reply)
+                        return@launch
+                    }
                     _state.update { it.copy(sending = false, streaming = "", error = outcome.error) }
                     callback(null)
                     return@launch
@@ -1492,6 +1529,29 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 expireSession()
                 callback(null)
             } catch (error: Exception) {
+                val unreachable = error is java.io.IOException ||
+                    (error.message ?: "").contains("raggiungibile", ignoreCase = true) ||
+                    (error.message ?: "").contains("rete", ignoreCase = true) ||
+                    (error.message ?: "").contains("timeout", ignoreCase = true)
+                if (unreachable) {
+                    val reply = buildOfflineReply(message)
+                    val updated = _state.value.conversations.map { conversation ->
+                        if (conversation.id == chatId) {
+                            conversation.copy(
+                                messages = conversation.messages + ChatMessage("assistant", reply),
+                                updatedAt = System.currentTimeMillis(),
+                            )
+                        } else {
+                            conversation
+                        }
+                    }
+                    persistConversations(updated, _state.value.activeChatId)
+                    _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
+                    prefs.lastReply = reply
+                    refreshWidgets()
+                    callback(reply)
+                    return@launch
+                }
                 _state.update {
                     it.copy(
                         sending = false,

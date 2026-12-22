@@ -1,0 +1,185 @@
+package com.nokk.mobile.voice
+
+import com.nokk.mobile.ski.SkiCalc
+import com.nokk.mobile.ski.SkiOuting
+import com.nokk.mobile.ski.SkiStats
+import com.nokk.mobile.ski.SkiWeather
+import com.nokk.mobile.ski.SkiWeatherParser
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/**
+ * Risposte locali quando il server NOKK non è raggiungibile: il telefono usa
+ * i dati che ha già (ora, uscite sci, meteo in cache). Le domande che il
+ * telefono non può sapere (comandi, calendario, memoria, ricerca) non hanno
+ * risposta locale e vanno rimandate al PC.
+ */
+object OfflineVoiceAnswer {
+    const val NOT_REACHABLE = "NOKK sul PC non è raggiungibile, riprova quando è acceso."
+
+    data class Context(
+        val nowMillis: Long = System.currentTimeMillis(),
+        val outings: List<SkiOuting> = emptyList(),
+        val cachedWeather: SkiWeather? = null,
+        val weather: SkiWeather? = null,
+    ) {
+        val weatherOrNull: SkiWeather? get() = cachedWeather ?: weather
+    }
+
+    private val nonAnswerable = listOf(
+        "apri", "chiudi", "avvia", "ferma", "registra", "salva", "cancella",
+        "elimina", "crea", "aggiungi", "invia", "accendi", "spegni", "calendario",
+        "appuntamento", "impegno", "domani", "ieri", "settimana", "agenda",
+        "evento", "ricorda", "memoria", "ricordi", "cerca", "ricerca", "notizie",
+        "news", "wikipedia", "internet", "web", "google", "bot", "pipeline",
+        "chat", "messaggio", "email", "mail", "comando", "comandi",
+        "promemoria", "reminder", "scrivi", "leggi",
+    )
+
+    private val timeKeywords = listOf("ora", "ore", "adesso", "attuale", "che ora")
+
+    private val weatherKeywords = listOf(
+        "meteo", "temperatura", "vento", "neve", "cielo", "gradi", "tempo",
+    )
+
+    private val skiKeywords = listOf(
+        "km", "chilometri", "distanza", "velocità", "velocita", "dislivello",
+        "salita", "discesa", "quota", "altitudine", "metri", "uscita", "oggi",
+        "ultima", "discese", "durata", "statistiche", "dati", "velocità massima",
+        "velocita massima", "media", "massima", "minima", "percorso",
+    )
+
+    private fun normalize(q: String): String =
+        q.lowercase()
+            .replace(Regex("[^a-zàèéìòù0-9\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    /** Vero se la domanda si può rispondere con i dati del telefono. */
+    fun isOfflineAnswerable(question: String): Boolean {
+        val q = normalize(question)
+        if (q.isBlank()) return false
+        if (nonAnswerable.any { q.contains(it) }) return false
+        return timeKeywords.any { q.contains(it) } ||
+            weatherKeywords.any { q.contains(it) } ||
+            skiKeywords.any { q.contains(it) }
+    }
+
+    /** Costruisce la risposta locale, oppure null se non rispondibile. */
+    fun answer(question: String, context: Context): String? {
+        if (!isOfflineAnswerable(question)) return null
+        val q = normalize(question)
+        val timeIntent = timeKeywords.any { q.contains(it) }
+        val weatherIntent = weatherKeywords.any { q.contains(it) }
+        val skiIntent = skiKeywords.any { q.contains(it) } || (!timeIntent && !weatherIntent)
+
+        val parts = ArrayList<String>()
+        if (timeIntent) {
+            val time = DateTimeFormatter.ofPattern("HH:mm")
+                .format(Instant.ofEpochMilli(context.nowMillis).atZone(ZoneId.systemDefault()).toLocalTime())
+            parts.add("Sono le $time.")
+        }
+        if (skiIntent) {
+            parts.add(skiSentence(context))
+        }
+        if (weatherIntent) {
+            parts.add(weatherSentence(context.weatherOrNull))
+        }
+        if (parts.isEmpty()) return null
+        return parts.joinToString(" ")
+    }
+
+    /** Sovraccarico comodo per i test e per i chiamanti senza Context. */
+    fun answer(
+        question: String,
+        outings: List<SkiOuting>,
+        nowMillis: Long = System.currentTimeMillis(),
+        cachedWeather: SkiWeather? = null,
+    ): String? = answer(question, Context(nowMillis, outings, cachedWeather))
+
+    private fun skiSentence(context: Context): String {
+        val zone = ZoneId.systemDefault()
+        val today = Instant.ofEpochMilli(context.nowMillis).atZone(zone).toLocalDate()
+        val todayOutings = context.outings.filter {
+            Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalDate() == today
+        }
+        return if (todayOutings.isNotEmpty()) {
+            val stats = SkiCalc.aggregate(todayOutings)
+            val altitude = todayOutings.maxByOrNull { it.startedAt }?.stats?.altitudeM
+            buildSkiLine("Dati sci di oggi", stats, altitude)
+        } else {
+            val last = context.outings.maxByOrNull { it.startedAt }
+            if (last != null) {
+                buildSkiLine("Ultima uscita", last.stats, last.stats.altitudeM)
+            } else {
+                "Non ho dati sci salvati sul telefono."
+            }
+        }
+    }
+
+    private fun buildSkiLine(label: String, stats: SkiStats, altitude: Double?): String {
+        val bits = ArrayList<String>()
+        bits.add("$label: ${SkiCalc.formatKm(stats.distanceM)} chilometri")
+        bits.add("tempo in movimento ${SkiCalc.formatDuration(stats.movingMs)}")
+        if (stats.maxSpeedMps > 0.0) {
+            bits.add("velocità massima ${SkiCalc.formatKmh(stats.maxSpeedMps)} chilometri orari")
+        }
+        bits.add("dislivello in discesa ${SkiCalc.formatMeters(stats.descentM)} metri")
+        if (stats.ascentM > 0.0) {
+            bits.add("in salita ${SkiCalc.formatMeters(stats.ascentM)} metri")
+        }
+        altitude?.let { bits.add("quota ${SkiCalc.formatMeters(it)} metri") }
+        return bits.joinToString(", ") + "."
+    }
+
+    private fun weatherSentence(w: SkiWeather?): String {
+        if (w == null) return "Meteo non disponibile offline."
+        val bits = ArrayList<String>()
+        w.weatherCode?.let { bits.add(SkiWeatherParser.weatherCodeLabel(it)) }
+        w.temperatureC?.let { bits.add(String.format(Locale.ITALY, "%.1f", it) + " gradi") }
+        w.windKmh?.let { bits.add("vento " + String.format(Locale.ITALY, "%.1f", it) + " km/h") }
+        w.snowfallCm?.let { if (it > 0.0) bits.add("neve fresca " + String.format(Locale.ITALY, "%.1f", it) + " cm") }
+        if (bits.isEmpty()) return "Meteo non disponibile offline."
+        return "Meteo: " + bits.joinToString(", ") + "."
+    }
+}
+
+// Alias comodi per i chiamanti e per i test.
+typealias OfflineVoice = OfflineVoiceAnswer
+typealias OfflineAnswer = OfflineVoiceAnswer
+
+fun offlineAnswer(question: String, context: OfflineVoiceAnswer.Context): String? =
+    OfflineVoiceAnswer.answer(question, context)
+
+fun offlineAnswer(
+    question: String,
+    outings: List<SkiOuting>,
+    nowMillis: Long = System.currentTimeMillis(),
+    cachedWeather: SkiWeather? = null,
+): String? = OfflineVoiceAnswer.answer(question, outings, nowMillis, cachedWeather)
+
+fun offlineReply(question: String, context: OfflineVoiceAnswer.Context): String? =
+    OfflineVoiceAnswer.answer(question, context)
+
+fun offlineReply(
+    question: String,
+    outings: List<SkiOuting>,
+    nowMillis: Long = System.currentTimeMillis(),
+    cachedWeather: SkiWeather? = null,
+): String? = OfflineVoiceAnswer.answer(question, outings, nowMillis, cachedWeather)
+
+fun answerOffline(question: String, context: OfflineVoiceAnswer.Context): String? =
+    OfflineVoiceAnswer.answer(question, context)
+
+fun answerOffline(
+    question: String,
+    outings: List<SkiOuting>,
+    nowMillis: Long = System.currentTimeMillis(),
+    cachedWeather: SkiWeather? = null,
+): String? = OfflineVoiceAnswer.answer(question, outings, nowMillis, cachedWeather)
+
+fun isOfflineQuestion(question: String): Boolean = OfflineVoiceAnswer.isOfflineAnswerable(question)
+
+fun isOfflineAnswerable(question: String): Boolean = OfflineVoiceAnswer.isOfflineAnswerable(question)
