@@ -210,6 +210,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         val now = System.currentTimeMillis()
         SkiLive.started(now)
         com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
+        updateNotification(force = true)
         startSensors()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -294,7 +295,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         SkiLive.finish()
         com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
-        if (auto && saved != null) notifySaved(saved)
+        if (saved != null) notifySaved(saved)
         stopSelf()
     }
 
@@ -474,16 +475,19 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             Intent(this, SkiService::class.java).setAction(ACTION_LISTEN),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val stats = live.stats
-        val text = if (live.waitingForGps && live.points.isEmpty()) {
-            "Cerco il segnale GPS…"
-        } else {
-            "${SkiCalc.formatKm(stats.distanceM)} km · ${SkiCalc.formatDuration(live.elapsedMs)} · " +
-                "${SkiCalc.formatKmh(stats.maxSpeedMps)} km/h max"
-        }
+        val text = skiSessionNotificationText(live)
+        val openAction = PendingIntent.getActivity(
+            this,
+            4,
+            Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(EXTRA_OPEN_SCI, true)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.nokk.mobile.R.drawable.ic_stat_ski)
-            .setContentTitle("NOKK · Sci in registrazione")
+            .setContentTitle(skiSessionNotificationTitle())
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(true)
@@ -491,12 +495,17 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
-            .addAction(0, "Ascolta", listen)
-            .addAction(0, "Ferma", stop)
+            .addAction(0, "Termina", stop)
+            .addAction(0, "Apri", openAction)
             .build()
     }
 
-    private fun updateNotification() {
+    private var lastNotificationMs = 0L
+
+    private fun updateNotification(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastNotificationMs < 30_000L) return
+        lastNotificationMs = now
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         runCatching {
             manager.notify(NOTIFICATION_ID, buildNotification(SkiLive.state.value))

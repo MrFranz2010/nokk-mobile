@@ -1,3 +1,14 @@
+NOKK Mobile 1.29
+
+Notifica sessione Sci:
+
+- Quando parte una sessione Sci (da app, widget o «hey nokk») compare una notifica «Sessione Sci avviata» con distanza e velocità, aggiornate al massimo ogni 30 secondi.
+- La notifica ha le azioni «Termina» e «Apri» e resta anche con l'app in secondo piano (servizio in primo piano).
+- Alla fine della sessione la notifica si aggiorna con il riepilogo dell'uscita (durata, distanza, dislivello) e poi si chiude.
+- Se il permesso notifiche non è concesso, la sessione funziona lo stesso senza crash; il permesso si chiede al primo avvio dall'app.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.28
 
 Mappa Sci offline:
