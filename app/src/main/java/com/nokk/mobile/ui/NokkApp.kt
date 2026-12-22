@@ -664,6 +664,11 @@ private fun ChatScreen(state: UiState, viewModel: ChatViewModel) {
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 20.dp),
             )
+            if (error.contains("Modello locale non pronto")) {
+                TextButton(onClick = viewModel::downloadLocalModel) {
+                    Text("Scarica modello locale")
+                }
+            }
         }
         if (!state.sending && state.outboxCount == 0 && state.messages.lastOrNull()?.role == "user") {
             Row(

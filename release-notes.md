@@ -1,3 +1,14 @@
+NOKK Mobile 1.32
+
+Chat offline:
+
+- Quando il server NOKK non risponde (rete assente, codice 530 o altro errore 5xx), la chat passa al modello locale e risponde con «Risposta dal telefono (offline)».
+- Vale anche per «Riprova l'ultimo messaggio».
+- Se il modello locale non è pronto o fallisce, il messaggio di errore è chiaro («Modello locale non pronto: scaricalo in Impostazioni.») con pulsante per scaricarlo, invece del codice 530.
+- Il modello Qwen2.5-0.5B resta quello scaricato in precedenza; il controllo del file non è cambiato.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.31
 
 Barra in basso:

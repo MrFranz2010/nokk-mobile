@@ -1233,9 +1233,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     onApprovalGone = { request -> closeApproval(chatId, request) },
                 )
                 if (outcome.error != null) {
-                    val unreachable = outcome.error.contains("raggiungibile", ignoreCase = true) ||
-                        outcome.error.contains("rete", ignoreCase = true) ||
-                        outcome.error.contains("timeout", ignoreCase = true)
+                    val unreachable = com.nokk.mobile.voice.isNetworkOrServerError(outcome.error)
                     if (unreachable) {
                         val local = buildOfflineReply(message)
                         if (local != OfflineVoiceAnswer.NOT_REACHABLE) {
@@ -1255,6 +1253,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                             prefs.lastReply = labeled
                             refreshWidgets()
                             pushChat(chatId)
+                            return@launch
+                        } else {
+                            _state.update {
+                                it.copy(
+                                    sending = false,
+                                    streaming = "",
+                                    error = "Modello locale non pronto: scaricalo in Impostazioni.",
+                                )
+                            }
                             return@launch
                         }
                     }
