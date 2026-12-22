@@ -69,7 +69,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -1543,7 +1545,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Costruisce una risposta locale quando il server non è raggiungibile. */
-    private fun buildOfflineReply(question: String): String {
+    private suspend fun buildOfflineReply(question: String): String {
         val weather = decodeWeather(application.prefs.weatherCache)
         val context = OfflineVoiceAnswer.Context(
             nowMillis = System.currentTimeMillis(),
@@ -1553,7 +1555,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         val rules = OfflineVoiceAnswer.answer(question, context)
         if (rules != null) return rules
         if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
-            val intent = localModelManager.classify(question)
+            val intent = withContext(Dispatchers.Default) { localModelManager.classify(question) }
             if (intent != null && intent != com.nokk.mobile.voice.LocalIntent.UNKNOWN) {
                 return OfflineVoiceAnswer.answerForIntent(intent, context)
             }

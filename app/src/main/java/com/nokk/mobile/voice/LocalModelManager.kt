@@ -6,6 +6,8 @@ import android.os.Looper
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class LocalModelManager(private val context: Context) {
@@ -20,6 +22,8 @@ class LocalModelManager(private val context: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var engine: LocalModelEngine? = null
     private var unloadRunnable: Runnable? = null
+    private val executor = Executors.newSingleThreadExecutor()
+    @Volatile private var disabled: Boolean = false
 
     fun isDownloaded(): Boolean = _modelFile.exists() && _modelFile.length() > 0L
 
@@ -30,34 +34,49 @@ class LocalModelManager(private val context: Context) {
     }
 
     fun unload() {
-        synchronized(this) {
-            engine?.close()
-            engine = null
-            unloadRunnable?.let { mainHandler.removeCallbacks(it) }
-            unloadRunnable = null
-        }
+        synchronized(this) { unloadLocked() }
+    }
+
+    private fun unloadLocked() {
+        engine?.close()
+        engine = null
+        unloadRunnable?.let { mainHandler.removeCallbacks(it) }
+        unloadRunnable = null
     }
 
     fun getEngine(): LocalModelEngine? {
-        if (!isDownloaded()) return null
-        synchronized(this) {
-            if (engine == null) {
-                engine = MediaPipeLocalModelEngine(context, _modelFile)
-                if (engine?.isAvailable() != true) {
-                    engine?.close()
-                    engine = null
-                }
+        synchronized(this) { return getEngineLocked() }
+    }
+
+    private fun getEngineLocked(): LocalModelEngine? {
+        if (disabled || !isDownloaded()) return null
+        if (engine == null) {
+            engine = MediaPipeLocalModelEngine(context, _modelFile)
+            if (engine?.isAvailable() != true) {
+                engine?.close()
+                engine = null
             }
-            scheduleUnload()
-            return engine
         }
+        scheduleUnload()
+        return engine
     }
 
     fun classify(question: String): LocalIntent? {
-        val e = getEngine() ?: return null
-        val result = e.classify(question)
-        scheduleUnload()
-        return result
+        return try {
+            executor.submit(Callable<LocalIntent?> {
+                synchronized(this) {
+                    if (disabled) return@Callable null
+                    val e = getEngineLocked() ?: return@Callable null
+                    val result = e.classify(question)
+                    scheduleUnload()
+                    result
+                }
+            }).get()
+        } catch (t: Throwable) {
+            disabled = true
+            synchronized(this) { unloadLocked() }
+            null
+        }
     }
 
     private fun scheduleUnload() {

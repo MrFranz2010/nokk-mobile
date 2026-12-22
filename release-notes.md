@@ -1,3 +1,15 @@
+NOKK Mobile 1.34
+
+Modello locale (correzione crash):
+
+- Il motore locale Qwen gira su un solo thread dedicato, con accesso serializzato, invece di essere chiamato dal thread della UI o in parallelo.
+- buildOfflineReply e classify usano questo thread dedicato.
+- Se il modello fallisce o lancia un errore, viene disabilitato per la sessione e la chat resta aperta con «Modello locale non disponibile».
+- La risposta vocale e «hey nokk» usano lo stesso percorso protetto e non mostrano più il 530 del server.
+- Controllo del file del modello invariato (nome Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task).
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.33
 
 Chat offline (correzione):
