@@ -19,4 +19,10 @@
     <string name="shortcut_eye_long">Apri Occhio: tutto ciò che conta</string>
     <string name="widget_eye_name">NOKK · occhio</string>
     <string name="widget_eye_description">Stato di pipeline, bot e piano in un colpo</string>
+    <string name="widget_ski_name">NOKK · sci</string>
+    <string name="widget_ski_description">Avvia o ferma l\'uscita Sci dalla home, con distanza e velocità.</string>
+    <string name="shortcut_ski_start_short">Avvia uscita Sci</string>
+    <string name="shortcut_ski_start_long">Avvia la registrazione dell\'uscita Sci</string>
+    <string name="shortcut_ski_last_short">Ultima uscita</string>
+    <string name="shortcut_ski_last_long">Apri l\'ultima uscita Sci</string>
 </resources>

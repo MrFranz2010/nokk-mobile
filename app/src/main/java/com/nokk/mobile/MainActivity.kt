@@ -125,7 +125,14 @@ class MainActivity : ComponentActivity() {
                         viewModel.refreshEye()
                     }
                     "planner", "plan" -> viewModel.setTab(ChatViewModel.TAB_PLAN)
-                    "ski", "sci" -> viewModel.setTab(ChatViewModel.TAB_SCI)
+                    "ski", "sci" -> {
+                        viewModel.setTab(ChatViewModel.TAB_SCI)
+                        if (uri.getQueryParameter("start") == "1") {
+                            val hasLocation = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+                                ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            if (hasLocation) SkiService.start(this)
+                        }
+                    }
                     "chat" -> {
                         viewModel.setTab(ChatViewModel.TAB_CHAT)
                         // Da un avviso di approvazione: apre direttamente quella chat.

@@ -78,8 +78,11 @@ object SkiLive {
                 stats = SkiCalc.analyze(points),
                 waitingForGps = false,
             )
-        }
+                }
     }
+
+
+
 
     fun tick(now: Long, autoStopMinutes: Int, autoStop: AutoStopState) {
         _state.update { current ->
@@ -172,10 +175,12 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         if (receiving) return
         if (!hasLocationPermission()) {
             SkiLive.fail("Permesso posizione mancante: lo Sci non può leggere il GPS.")
+            com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
             stopSelf()
             return
         }
         SkiLive.begin(hasBarometer = barometerSensor != null)
+        com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         val notification = buildNotification(SkiLive.state.value)
         try {
             ServiceCompat.startForeground(
@@ -197,12 +202,14 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             )
         } catch (error: Exception) {
             SkiLive.fail("Il servizio di registrazione non è partito: ${error.message ?: "errore sconosciuto"}.")
+            com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
             stopSelf()
             return
         }
         receiving = true
         val now = System.currentTimeMillis()
         SkiLive.started(now)
+        com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         startSensors()
         handler.removeCallbacks(ticker)
         handler.post(ticker)
@@ -286,6 +293,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         SkiLive.finish()
+        com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         if (auto && saved != null) notifySaved(saved)
         stopSelf()
     }
@@ -321,6 +329,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
                 )
             }
             SkiLive.finish()
+        com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         }
         super.onDestroy()
     }
@@ -345,6 +354,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             speedMps = if (location.hasSpeed() && location.speed >= 0f) location.speed else null,
         )
         SkiLive.addPoint(point)
+        com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         updateNotification()
     }
 

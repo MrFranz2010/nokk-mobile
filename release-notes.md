@@ -1,3 +1,13 @@
+NOKK Mobile 1.25
+
+Widget e scorciatoie per l'uscita Sci:
+
+- Nuovo widget per la home: stato «Fuori pista» o «In corso», con distanza e velocità durante la sessione, e un pulsante grande per avviare o fermare l'uscita Sci. Si aggiorna quando la sessione cambia.
+- Se mancano i permessi di posizione, il widget apre l'app sulla schermata Sci invece di rompersi; avvio e fine usano la stessa logica del servizio Sci.
+- Scorciatoie sull'icona (pressione lunga): «Avvia uscita Sci» e «Ultima uscita».
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.24
 
 Risposta offline anche nella chat scritta:
