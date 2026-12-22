@@ -1,3 +1,14 @@
+NOKK Mobile 1.24
+
+Risposta offline anche nella chat scritta:
+
+- Quando il server non risponde e l'interruttore «Modello locale per le domande» è acceso con il modello scaricato, la chat scritta usa lo stesso cervello offline (regole prima, poi il modello) e risponde con i dati del telefono, con una risposta breve.
+- La risposta offline nella chat è segnata chiaramente come «Risposta dal telefono (offline)».
+- Se il modello non è scaricato o l'interruttore è spento, resta il messaggio «NOKK sul PC non è raggiungibile» come prima.
+- Invariati: voce / «hey nokk», pausa musica, TTS, registrazione Sci.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.23
 
 Correzione del modello locale (v1.22):

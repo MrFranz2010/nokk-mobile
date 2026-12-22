@@ -18,6 +18,7 @@ import java.util.Locale
  */
 object OfflineVoiceAnswer {
     const val NOT_REACHABLE = "NOKK sul PC non è raggiungibile, riprova quando è acceso."
+    const val OFFLINE_LABEL = "Risposta dal telefono (offline): "
 
     data class Context(
         val nowMillis: Long = System.currentTimeMillis(),

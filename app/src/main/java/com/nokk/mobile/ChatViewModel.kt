@@ -1222,6 +1222,31 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     onApprovalGone = { request -> closeApproval(chatId, request) },
                 )
                 if (outcome.error != null) {
+                    val unreachable = outcome.error.contains("raggiungibile", ignoreCase = true) ||
+                        outcome.error.contains("rete", ignoreCase = true) ||
+                        outcome.error.contains("timeout", ignoreCase = true)
+                    if (unreachable) {
+                        val local = buildOfflineReply(message)
+                        if (local != OfflineVoiceAnswer.NOT_REACHABLE) {
+                            val labeled = OfflineVoiceAnswer.OFFLINE_LABEL + local
+                            val updated = _state.value.conversations.map { conversation ->
+                                if (conversation.id == chatId) {
+                                    conversation.copy(
+                                        messages = conversation.messages + ChatMessage("assistant", labeled),
+                                        updatedAt = System.currentTimeMillis(),
+                                    )
+                                } else {
+                                    conversation
+                                }
+                            }
+                            persistConversations(updated, _state.value.activeChatId)
+                            _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
+                            prefs.lastReply = labeled
+                            refreshWidgets()
+                            pushChat(chatId)
+                            return@launch
+                        }
+                    }
                     _state.update { it.copy(sending = false, streaming = "", error = outcome.error) }
                 } else {
                     val reply = outcome.reply.ifBlank { "Nessuna risposta." }
