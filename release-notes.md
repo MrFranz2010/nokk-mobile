@@ -1,3 +1,15 @@
+NOKK Mobile 1.33
+
+Chat offline (correzione):
+
+- Qualsiasi errore del server (rete, 530, altro 5xx, timeout) prova prima la risposta locale del telefono.
+- Se il telefono può rispondere (ora, sci, meteo in cache), mostra «Risposta dal telefono (offline)».
+- Se non può rispondere, il messaggio è «Modello locale non pronto: scaricalo in Impostazioni.» con pulsante, non il codice 530.
+- La logica è protetta da errori interni: la chat non si chiude e resta usabile.
+- Vale anche per la voce durante lo Sci e per «Riprova l'ultimo messaggio».
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.32
 
 Chat offline:
