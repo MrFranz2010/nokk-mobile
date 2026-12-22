@@ -1,3 +1,14 @@
+NOKK Mobile 1.19
+
+«Hey nokk» con le cuffie più affidabile:
+
+- Meno falsi avvii: la parola non parte più su un singolo frammento instabile. Serve che Vosk la riconosca in due risultati parziali consecutivi oppure in un risultato finale; i buffer troppo silenziosi (vento, rumore di fondo) vengono ignorati e non accumulano risultati.
+- Riconoscimento più mirato: Vosk usa un lessico ristretto alla parola di attivazione e alle sue varianti («hey nokk», «hey nok», «ehi nok», «nokk», ecc.), così musica e rumore disturbano meno.
+- Più sensibilità quando dici davvero «hey nokk»: il riconoscimento accetta anche risultati arrivati senza spazi e scarta solo le parole più lunghe (per esempio «nokia»); il motore si riprende da soli errori di lettura del microfono invece di fermarsi.
+- Invariati: pulsante «Ascolta» nella notifica, tasto play/pausa delle cuffie, pausa e ripresa automatica della musica, risposta TTS, «hey nokk» fuori dallo Sci e durante lo Sci. Senza cuffie il microfono resta chiuso.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.18
 
 Sci a schermo intero con mappa centrale:

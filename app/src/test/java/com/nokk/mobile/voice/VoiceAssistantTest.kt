@@ -239,4 +239,31 @@ class VoiceAssistantTest {
         val old = outing.copy(startedAt = now - 3L * 24 * 3600 * 1000)
         assertEquals("", spokenSkiSummary(listOf(old)))
     }
+
+    @Test
+    fun wakeWordDetectorRichiedeDueParzialiConsecutivi() {
+        val detector = WakeWordDetector()
+        // Un frammento instabile da solo non fa scattare.
+        assertFalse(detector.onPartial("ciao"))
+        // Due parziali consecutivi con la parola fanno scattare.
+        assertFalse(detector.onPartial("hey nokk"))
+        assertTrue(detector.onPartial("hey nokk"))
+        // Si è resettato: un altro parziale da solo non basta.
+        assertFalse(detector.onPartial("hey nokk"))
+    }
+
+    @Test
+    fun wakeWordDetectorScattaSulRisultatoFinale() {
+        val detector = WakeWordDetector()
+        assertTrue(detector.onFinal("hey nokk"))
+        assertFalse(detector.onFinal("ciao"))
+    }
+
+    @Test
+    fun matchesWakeWordAccettaRisultatiConcatenatiMaNonNokia() {
+        assertTrue(matchesWakeWord("heynokk"))
+        assertTrue(matchesWakeWord("heynok"))
+        assertFalse(matchesWakeWord("nokia"))
+        assertFalse(matchesWakeWord(""))
+    }
 }

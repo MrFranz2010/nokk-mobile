@@ -199,17 +199,60 @@ class VoiceAssistant(
 private val WakePattern = Regex("\\b(?:nok+|nokk+e|nok+e|noc+|nock+|noch+e?)\\b")
 
 /**
+ * Riconoscimento più flessibile per i risultati concatenati di Vosk, in cui
+ * la parola può arrivare senza spazi ("heynokk"). Non deve accettare parole
+ * più lunghe come "nokia".
+ */
+private val WakeFallback = Regex("nok{1,2}(?![a-zàèéìòù])|noc(?!k?[a-zàèéìòù])|nock(?![a-zàèéìòù])|noch(?![a-zàèéìòù])")
+
+/**
  * Riconosce la parola "hey nokk" nel testo del motore offline. Il modello
  * piccolo italiano può scriverla in modi diversi ("hey nok", "ehi noc",
  * "nokk"): basta un token che assomigli a "nok/noc".
  */
+/**
+ * Riduce i falsi avvii: la parola deve comparire in due risultati parziali
+ * consecutivi oppure in un risultato finale. Così un singolo frammento
+ * instabile (vento, musica) non fa partire l'ascolto.
+ */
+class WakeWordDetector(private val requiredStreak: Int = 2) {
+    private var streak = 0
+
+    fun onPartial(text: String): Boolean {
+        if (matchesWakeWord(text)) {
+            streak++
+            if (streak >= requiredStreak) {
+                reset()
+                return true
+            }
+        } else {
+            streak = 0
+        }
+        return false
+    }
+
+    fun onFinal(text: String): Boolean {
+        val matched = matchesWakeWord(text)
+        reset()
+        return matched
+    }
+
+    fun reset() {
+        streak = 0
+    }
+}
+
 fun matchesWakeWord(text: String): Boolean {
     val clean = text.lowercase()
         .replace(Regex("[^a-zàèéìòù\\s]"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
     if (clean.isEmpty()) return false
-    return WakePattern.containsMatchIn(clean)
+    if (WakePattern.containsMatchIn(clean)) return true
+    // Risultati concatenati di Vosk senza spazi: accetta solo se la parola
+    // non è parte di una parola più lunga (es. "nokia" resta esclusa).
+    val joined = clean.replace(" ", "")
+    return WakeFallback.containsMatchIn(joined)
 }
 
 /** Toglie simboli markdown e link: il testo deve suonare naturale. */
