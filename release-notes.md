@@ -1,3 +1,15 @@
+NOKK Mobile 1.20
+
+Suono di conferma quando «hey nokk» viene riconosciuto:
+
+- Breve segnale (earcon) nelle cuffie: appena «hey nokk» viene riconosciuto e NOKK inizia ad ascoltare la domanda, suona un breve segnale acuto, così Franz sa che NOKK lo sta ascoltando. Il segnale è sintetizzato dall'app, senza file da scaricare.
+- Il segnale arriva prima che parta l'ascolto vero e proprio della domanda e non copre la domanda; la musica resta in pausa e riparte dopo la risposta.
+- Volume e routing: il segnale suona sul flusso media, quindi segue il volume dei media e arriva alle cuffie Bluetooth (o con filo) collegate.
+- Interruttore in Impostazioni → «Suono di conferma «hey nokk»» (attivo di default): spegnendolo il segnale non suona più, mentre il resto del flusso (pausa musica, domanda, risposta) resta invariato.
+- Invariati: pulsante «Ascolta» nella notifica, tasto play/pausa delle cuffie, pausa e ripresa automatica della musica, risposta TTS, «hey nokk» fuori dallo Sci e durante lo Sci, accensione/spegnimento automatico con le cuffie. Senza cuffie il microfono resta chiuso.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.19
 
 «Hey nokk» con le cuffie più affidabile:

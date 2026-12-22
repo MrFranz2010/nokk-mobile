@@ -10,6 +10,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaRecorder
+import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -23,6 +24,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.view.KeyEvent
 import android.media.session.MediaSession
 import androidx.core.content.ContextCompat
+import com.nokk.mobile.NokkApplication
 import com.nokk.mobile.data.SkiStore
 import java.util.Locale
 
@@ -39,6 +41,8 @@ class VoiceSession(
     private val onState: (VoiceState) -> Unit,
     /** Vero se il tasto play/pausa delle cuffie deve avviare la domanda. */
     private val useMediaButton: Boolean = true,
+    /** Vero se va suonato il breve earcon di conferma all'inizio dell'ascolto. */
+    private val earconEnabled: Boolean = true,
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -144,6 +148,10 @@ class VoiceSession(
 
                 override fun stopSpeaking() {
                     mainHandler.post { stopTtsNow() }
+                }
+
+                override fun playEarcon() {
+                    mainHandler.post { playEarconNow() }
                 }
             },
             music = musicGate,
@@ -409,6 +417,20 @@ class VoiceSession(
         currentUtteranceId = ""
         runCatching { tts?.stop() }
         abandonTtsFocus()
+    }
+
+    /**
+     * Breve suono di conferma (earcon) sintetizzato in locale, suonato nelle
+     * cuffie sul flusso media. Corto e acuto, non copre la domanda.
+     */
+    private fun playEarconNow() {
+        val app = context.applicationContext as? NokkApplication
+        if (!(app?.prefs?.wakeWordSound ?: earconEnabled)) return
+        runCatching {
+            val generator = ToneGenerator(AudioManager.STREAM_MUSIC, 80)
+            generator.startTone(ToneGenerator.TONE_PROP_BEEP, 120)
+            mainHandler.postDelayed({ runCatching { generator.release() } }, 200L)
+        }
     }
 
     private fun requestTtsFocus() {

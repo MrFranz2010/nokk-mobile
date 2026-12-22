@@ -31,6 +31,8 @@ interface VoiceEffects {
     fun ask(question: String)
     fun speak(spoken: String)
     fun stopSpeaking()
+    /** Breve suono di conferma quando parte l'ascolto della domanda. */
+    fun playEarcon()
 }
 
 /** Comandi verso il lettore musicale di un'altra app. */
@@ -90,6 +92,8 @@ class VoiceAssistant(
     private val effects: VoiceEffects,
     private val music: MusicGate,
     private val onState: (VoiceState) -> Unit = {},
+    /** Vero se va suonato il breve earcon di conferma all'inizio dell'ascolto. */
+    var earconEnabled: Boolean = true,
 ) {
     var wakeEnabled: Boolean = false
         private set
@@ -137,6 +141,9 @@ class VoiceAssistant(
         effects.stopWakeListening()
         music.silence()
         setState(VoiceState.COMMAND_LISTENING)
+        // Breve suono di conferma, prima che parta l'ascolto vero e proprio,
+        // così Franz sa che NOKK lo sta ascoltando. Non copre la domanda.
+        if (earconEnabled) effects.playEarcon()
         effects.startCommandListening()
     }
 

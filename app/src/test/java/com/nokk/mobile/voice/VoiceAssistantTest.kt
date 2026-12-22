@@ -16,6 +16,7 @@ class VoiceAssistantTest {
         override fun ask(question: String) { calls += "ask:$question" }
         override fun speak(spoken: String) { calls += "speak:$spoken" }
         override fun stopSpeaking() { calls += "stopSpeaking" }
+        override fun playEarcon() { calls += "playEarcon" }
     }
 
     private class FakeMusicActions(var active: Boolean) : MusicActions {
@@ -48,7 +49,7 @@ class VoiceAssistantTest {
         // Il pulsante Ascolta / tasto cuffie invece funziona.
         assistant.onManualTrigger()
         assertEquals(VoiceState.COMMAND_LISTENING, assistant.state)
-        assertEquals(listOf("stopWake", "startCommand"), effects.calls)
+        assertEquals(listOf("stopWake", "playEarcon", "startCommand"), effects.calls)
         assertEquals(listOf("pause"), music.calls)
     }
 
@@ -60,7 +61,7 @@ class VoiceAssistantTest {
         // "hey nokk": prima si ferma l'ascolto della parola, poi si mette in pausa la musica.
         assistant.onWakeWord()
         assertEquals(VoiceState.COMMAND_LISTENING, assistant.state)
-        assertEquals(listOf("stopWake", "startCommand"), effects.calls)
+        assertEquals(listOf("stopWake", "playEarcon", "startCommand"), effects.calls)
         assertEquals(listOf("pause"), music.calls)
         effects.calls.clear()
 
@@ -257,6 +258,29 @@ class VoiceAssistantTest {
         val detector = WakeWordDetector()
         assertTrue(detector.onFinal("hey nokk"))
         assertFalse(detector.onFinal("ciao"))
+    }
+
+    @Test
+    fun earconSuonaQuandoAttivo() {
+        val effects = FakeEffects()
+        val music = FakeMusicActions(true)
+        val assistant = VoiceAssistant(effects, MusicGate(music), earconEnabled = true)
+        assistant.start(true)
+        effects.calls.clear()
+        assistant.onWakeWord()
+        assertTrue(effects.calls.contains("playEarcon"))
+    }
+
+    @Test
+    fun earconNonSuonaQuandoDisattivo() {
+        val effects = FakeEffects()
+        val music = FakeMusicActions(true)
+        val assistant = VoiceAssistant(effects, MusicGate(music), earconEnabled = false)
+        assistant.start(true)
+        effects.calls.clear()
+        assistant.onWakeWord()
+        assertFalse(effects.calls.contains("playEarcon"))
+        assertTrue(effects.calls.contains("startCommand"))
     }
 
     @Test

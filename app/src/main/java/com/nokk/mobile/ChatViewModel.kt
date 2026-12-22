@@ -133,6 +133,7 @@ data class UiState(
     val skiAttachContext: Boolean = true,
     val voiceAssistant: Boolean = true,
     val headsetVoice: Boolean = true,
+    val wakeWordSound: Boolean = true,
     /** Minuti di sosta prima del fermo automatico dello Sci; 0 = mai. */
     val skiAutoStopMinutes: Int = 10,
     val pendingApprovals: List<ApprovalRequest> = emptyList(),
@@ -192,6 +193,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 skiOutings = skiStore.load(),
                 voiceAssistant = prefs.voiceAssistant,
                 headsetVoice = prefs.headsetVoice,
+                wakeWordSound = prefs.wakeWordSound,
                 skiAutoStopMinutes = prefs.skiAutoStopMinutes,
             )
         }
@@ -1404,6 +1406,12 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         prefs.headsetVoice = on
         _state.update { it.copy(headsetVoice = on) }
         HeadsetVoiceService.ensure(application)
+    }
+
+    /** Accende o spegne il suono breve di conferma quando «hey nokk» viene riconosciuto. */
+    fun setWakeWordSound(on: Boolean) {
+        prefs.wakeWordSound = on
+        _state.update { it.copy(wakeWordSound = on) }
     }
 
     /** Minuti di sosta prima del fermo automatico dell'uscita sci (0 = mai). */

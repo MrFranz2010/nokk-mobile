@@ -32,6 +32,7 @@ class VoiceHost(
             },
             onState = onState,
             useMediaButton = useMediaButton,
+            earconEnabled = app.prefs.wakeWordSound,
         )
         session = created
         created.start(wakeRequested)
