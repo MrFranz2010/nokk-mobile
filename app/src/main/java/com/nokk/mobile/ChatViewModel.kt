@@ -137,6 +137,11 @@ data class UiState(
     val voiceAssistant: Boolean = true,
     val headsetVoice: Boolean = true,
     val wakeWordSound: Boolean = true,
+    val localModelEnabled: Boolean = false,
+    val localModelDownloaded: Boolean = false,
+    val localModelDownloading: Boolean = false,
+    val localModelProgress: Int = 0,
+    val localModelError: String? = null,
     /** Minuti di sosta prima del fermo automatico dello Sci; 0 = mai. */
     val skiAutoStopMinutes: Int = 10,
     val pendingApprovals: List<ApprovalRequest> = emptyList(),
@@ -163,6 +168,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     private val client = application.client
     private val updater = application.updater
     private val skiStore = application.skiStore
+    private val localModelManager = com.nokk.mobile.voice.LocalModelManager(application)
 
     /** Vero con l'app in primo piano: in background arrivano gli avvisi locali. */
     private var appInForeground = true
@@ -197,6 +203,8 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 voiceAssistant = prefs.voiceAssistant,
                 headsetVoice = prefs.headsetVoice,
                 wakeWordSound = prefs.wakeWordSound,
+                localModelEnabled = prefs.localModelEnabled,
+                localModelDownloaded = localModelManager.isDownloaded(),
                 skiAutoStopMinutes = prefs.skiAutoStopMinutes,
             )
         }
@@ -1417,6 +1425,40 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(wakeWordSound = on) }
     }
 
+    fun setLocalModelEnabled(on: Boolean) {
+        prefs.localModelEnabled = on
+        _state.update { it.copy(localModelEnabled = on) }
+    }
+
+    fun downloadLocalModel() {
+        if (_state.value.localModelDownloading) return
+        _state.update { it.copy(localModelDownloading = true, localModelProgress = 0, localModelError = null) }
+        viewModelScope.launch {
+            val result = localModelManager.download { progress ->
+                _state.update { it.copy(localModelProgress = progress) }
+            }
+            _state.update {
+                it.copy(
+                    localModelDownloading = false,
+                    localModelDownloaded = localModelManager.isDownloaded(),
+                    localModelProgress = if (result.isSuccess) 100 else it.localModelProgress,
+                    localModelError = result.exceptionOrNull()?.message,
+                )
+            }
+        }
+    }
+
+    fun deleteLocalModel() {
+        localModelManager.delete()
+        _state.update {
+            it.copy(
+                localModelDownloaded = false,
+                localModelProgress = 0,
+                localModelError = null,
+            )
+        }
+    }
+
     /** Minuti di sosta prima del fermo automatico dell'uscita sci (0 = mai). */
     fun setSkiAutoStopMinutes(minutes: Int) {
         prefs.skiAutoStopMinutes = minutes
@@ -1431,8 +1473,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             outings = skiStore.load(),
             cachedWeather = weather,
         )
-        return OfflineVoiceAnswer.answer(question, context)
-            ?: OfflineVoiceAnswer.NOT_REACHABLE
+        val rules = OfflineVoiceAnswer.answer(question, context)
+        if (rules != null) return rules
+        if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
+            val intent = localModelManager.classify(question)
+            if (intent != null && intent != com.nokk.mobile.voice.LocalIntent.UNKNOWN) {
+                return OfflineVoiceAnswer.answerForIntent(intent, context)
+            }
+        }
+        return OfflineVoiceAnswer.NOT_REACHABLE
     }
 
     /**

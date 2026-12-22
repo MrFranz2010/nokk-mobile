@@ -188,6 +188,20 @@ class NokkPrefs(context: Context) {
             prefs.edit().putBoolean(KEY_HEADSET_VOICE, value).apply()
         }
 
+    /** Modello locale opzionale per capire le domande offline. */
+    var localModelEnabled: Boolean
+        get() = prefs.getBoolean(KEY_LOCAL_MODEL_ENABLED, false)
+        set(value) {
+            prefs.edit().putBoolean(KEY_LOCAL_MODEL_ENABLED, value).apply()
+        }
+
+    /** Indirizzo da cui scaricare il modello locale (modificabile). */
+    var localModelUrl: String
+        get() = prefs.getString(KEY_LOCAL_MODEL_URL, "").orEmpty()
+        set(value) {
+            prefs.edit().putString(KEY_LOCAL_MODEL_URL, value.trim()).apply()
+        }
+
     /** Suono breve di conferma quando «hey nokk» viene riconosciuto. */
     var wakeWordSound: Boolean
         get() = prefs.getBoolean(KEY_WAKE_WORD_SOUND, true)
@@ -252,6 +266,8 @@ class NokkPrefs(context: Context) {
         const val KEY_VOICE_ASSISTANT = "voice_assistant"
         const val KEY_HEADSET_VOICE = "headset_voice"
         const val KEY_WAKE_WORD_SOUND = "wake_word_sound"
+        const val KEY_LOCAL_MODEL_ENABLED = "local_model_enabled"
+        const val KEY_LOCAL_MODEL_URL = "local_model_url"
         const val KEY_SKI_AUTO_STOP = "ski_auto_stop_minutes"
         const val KEY_WEATHER_CACHE = "weather_cache"
 

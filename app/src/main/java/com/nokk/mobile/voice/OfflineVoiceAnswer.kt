@@ -67,6 +67,20 @@ object OfflineVoiceAnswer {
             skiKeywords.any { q.contains(it) }
     }
 
+    /** Risposta locale guidata dall'intenzione scelta dal modello locale. */
+    fun answerForIntent(intent: LocalIntent, context: Context): String = when (intent) {
+        LocalIntent.TIME -> timeAnswer(context.nowMillis)
+        LocalIntent.SKI -> skiSentence(context)
+        LocalIntent.WEATHER -> weatherSentence(context.weatherOrNull)
+        LocalIntent.UNKNOWN -> NOT_REACHABLE
+    }
+
+    private fun timeAnswer(nowMillis: Long): String {
+        val time = DateTimeFormatter.ofPattern("HH:mm")
+            .format(Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).toLocalTime())
+        return "Sono le $time."
+    }
+
     /** Costruisce la risposta locale, oppure null se non rispondibile. */
     fun answer(question: String, context: Context): String? {
         if (!isOfflineAnswerable(question)) return null

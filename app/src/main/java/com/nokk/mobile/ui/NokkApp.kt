@@ -2336,6 +2336,40 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
         SettingsCard {
             SettingsRow(
                 icon = { Icon(Icons.Filled.Place, contentDescription = null) },
+                title = "Modello locale per le domande",
+                detail = "Opzionale: aiuta a capire le domande dette con «hey nokk» quando il PC non è raggiungibile (ora, dati sci, meteo). Spento per impostazione predefinita. Il modello non inventa numeri: i dati li mette il codice. Scarica una volta (~555 MB) da una fonte gratuita; se non è scaricato o non si carica, restano le regole e il messaggio «NOKK sul PC non è raggiungibile».",
+            ) {
+                Switch(
+                    checked = state.localModelEnabled,
+                    onCheckedChange = viewModel::setLocalModelEnabled,
+                )
+            }
+            if (state.localModelEnabled) {
+                Spacer(Modifier.height(8.dp))
+                if (state.localModelDownloaded) {
+                    Text("Modello scaricato.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                    Button(onClick = viewModel::deleteLocalModel) { Text("Elimina modello") }
+                } else {
+                    Button(
+                        onClick = viewModel::downloadLocalModel,
+                        enabled = !state.localModelDownloading,
+                    ) { Text(if (state.localModelDownloading) "Download..." else "Scarica modello (~555 MB)") }
+                    if (state.localModelDownloading) {
+                        Spacer(Modifier.height(4.dp))
+                        LinearProgressIndicator(progress = { state.localModelProgress / 100f }, modifier = Modifier.fillMaxWidth())
+                    }
+                    state.localModelError?.let { err ->
+                        Spacer(Modifier.height(4.dp))
+                        Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
+        SettingsCard {
+            SettingsRow(
+                icon = { Icon(Icons.Filled.Place, contentDescription = null) },
                 title = "Voce in cuffia (hey nokk)",
                 detail = "Mentre registri lo Sci puoi dire «hey nokk» e fare una domanda: la musica va in pausa, NOKK risponde ad alta voce e poi la musica riparte. Funziona senza rete dopo aver scaricato il modello voce italiano dalla sezione Sci. Sempre disponibili anche il pulsante Ascolta nella notifica e il tasto play/pausa delle cuffie. Fuori dallo Sci l'ascolto con le cuffie si accende con «Hey nokk con le cuffie».",
             ) {

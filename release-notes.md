@@ -1,3 +1,15 @@
+NOKK Mobile 1.22
+
+Modello locale opzionale per le domande offline:
+
+- Nuovo interruttore in Impostazioni → «Modello locale per le domande» (spento per impostazione predefinita). Aiuta a capire le domande dette con «hey nokk» quando il PC non è raggiungibile, senza inventare numeri: i dati (ora, quote, velocità, meteo) li mette il codice.
+- Il flusso resta: prima le regole veloci di OfflineVoiceAnswer (v1.21); se non capiscono, il modello sceglie una delle poche intenzioni utili (ora, dati sci, meteo, non ho capito); altrimenti il messaggio «NOKK sul PC non è raggiungibile, riprova quando è acceso».
+- Download una volta del modello (~555 MB) da una fonte gratuita e pubblica, con pulsante in Impostazioni e dimensione scritta prima del download. Se il download o il caricamento falliscono, nessun crash: restano le regole e il messaggio attuale.
+- Attenzione a memoria e batteria: il modello si carica solo quando serve una domanda e si scarica dopo un po' di inattività; il servizio di ascolto in primo piano non cambia.
+- Motore: MediaPipe LLM Inference (Google) con Gemma 3 1B int4 (.task). Senza modello scaricato o su dispositivi non supportati, tutto torna alle regole.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.21
 
 Risposta offline quando «hey nokk» viene riconosciuto e il PC non è raggiungibile:
