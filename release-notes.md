@@ -1,3 +1,15 @@
+NOKK Mobile 1.38
+
+Posizione sci più stabile:
+
+- I punti GPS con precisione peggiore di 100 m o timestamp vecchio vengono scartati.
+- I salti impossibili (oltre 60 km/h in salita, 120 km/h in discesa, o oltre 30 m in meno di un secondo) non spostano la posizione: restano in attesa e vengono accettati solo se i punti successivi li confermano.
+- I punti scartati non contano in distanza, velocità massima e dislivello.
+- La posizione mostrata usa una media mobile breve per ridurre il tremolio.
+- Il filtro è applicato anche alla traccia inviata con SkiLiveShare e la mappa non disegna il segmento di salto.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.37
 
 Avvio senza crash (WorkManager inizializzato a mano):

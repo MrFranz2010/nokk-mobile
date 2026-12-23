@@ -53,7 +53,17 @@ data class SkiStats(
  */
 object SkiCalc {
     /** Punti con precisione peggiore di questa soglia si scartano. */
-    const val MAX_ACCURACY_M = 35f
+    const val MAX_ACCURACY_M = 100f
+
+    /** Soglie per i salti impossibili: 60 km/h in salita, 120 km/h in discesa. */
+    const val MAX_UPHILL_SPEED_MPS = 60.0 / 3.6
+    const val MAX_DOWNHILL_SPEED_MPS = 120.0 / 3.6
+
+    /** Oltre 30 m in meno di un secondo è sempre un errore del GPS. */
+    const val MAX_INSTANT_DISTANCE_M = 30.0
+
+    /** Finestra breve per la media mobile della posizione mostrata. */
+    const val SMOOTHING_WINDOW = 3
 
     /** Punti più vicini di così si scartano: sono rumore da fermo. */
     const val MIN_POINT_DISTANCE_M = 2.5
@@ -88,6 +98,21 @@ object SkiCalc {
 
     private fun SkiPoint.isImprecise(): Boolean = accuracyM > 0f && accuracyM > MAX_ACCURACY_M
 
+    /** Dice se il salto tra due punti è impossibile (velocità assurda). */
+    fun isJump(previous: SkiPoint?, candidate: SkiPoint): Boolean {
+        if (previous == null) return false
+        if (candidate.isImprecise()) return false
+        val dt = candidate.timeMs - previous.timeMs
+        if (dt <= 0L) return false
+        val distance = distanceMeters(previous.lat, previous.lon, candidate.lat, candidate.lon)
+        if (dt < 1000L && distance > MAX_INSTANT_DISTANCE_M) return true
+        val speed = distance / (dt / 1000.0)
+        val uphill = (candidate.altitudeM ?: previous.altitudeM ?: 0.0) >=
+            (previous.altitudeM ?: candidate.altitudeM ?: 0.0)
+        val limit = if (uphill) MAX_UPHILL_SPEED_MPS else MAX_DOWNHILL_SPEED_MPS
+        return speed > limit
+    }
+
     /** Dice se il punto va tenuto, dato l'ultimo punto accettato. */
     fun accept(previous: SkiPoint?, candidate: SkiPoint): Boolean {
         if (candidate.isImprecise()) return false
@@ -96,18 +121,85 @@ object SkiCalc {
         if (dt <= 0L) return false
         val distance = distanceMeters(previous.lat, previous.lon, candidate.lat, candidate.lon)
         if (distance < MIN_POINT_DISTANCE_M) return false
-        val speed = distance / (dt / 1000.0)
-        if (speed > MAX_SPEED_MPS) return false
+        if (isJump(previous, candidate)) return false
         return true
     }
 
-    /** Tiene solo i punti validi: precisione buona, non troppo vicini, non salti. */
+    /**
+     * Tiene solo i punti validi. I salti impossibili vengono tenuti da parte e
+     * accettati solo se i punti successivi li confermano più volte.
+     */
     fun filter(points: List<SkiPoint>): List<SkiPoint> {
         val accepted = ArrayList<SkiPoint>()
+        var pending: SkiPoint? = null
+        var pendingCount = 0
         for (point in points) {
-            if (accept(accepted.lastOrNull(), point)) accepted.add(point)
+            if (point.isImprecise()) {
+                pending = null
+                pendingCount = 0
+                continue
+            }
+            if (accepted.isEmpty()) {
+                if (pending == null) accepted.add(point) else {
+                    // Un pending senza base: lo scartiamo.
+                    pending = null
+                    pendingCount = 0
+                    accepted.add(point)
+                }
+                continue
+            }
+            val last = accepted.last()
+            if (pending == null) {
+                if (accept(last, point)) {
+                    accepted.add(point)
+                } else if (isJump(last, point)) {
+                    pending = point
+                    pendingCount = 1
+                }
+                // Altri scarti (troppo vicino, timestamp vecchio): ignorati.
+            } else {
+                val p = pending!!
+                if (accept(last, point)) {
+                    // Il punto segue la traccia precedente: il pending era un errore.
+                    pending = null
+                    pendingCount = 0
+                    accepted.add(point)
+                } else if (isJump(p, point)) {
+                    // Nuovo salto: sostituisce il pending precedente.
+                    pending = point
+                    pendingCount = 1
+                } else if (accept(p, point)) {
+                    pendingCount++
+                    if (pendingCount >= 2) {
+                        accepted.add(p)
+                        pending = null
+                        pendingCount = 0
+                        val newLast = accepted.last()
+                        if (accept(newLast, point)) accepted.add(point)
+                        else if (isJump(newLast, point)) {
+                            pending = point
+                            pendingCount = 1
+                        }
+                    }
+                }
+                // Altrimenti si tiene il pending e si ignora il punto.
+            }
         }
         return accepted
+    }
+
+    /** Media mobile breve per la posizione mostrata (pochi secondi di ritardo). */
+    fun smooth(points: List<SkiPoint>, window: Int = SMOOTHING_WINDOW): List<SkiPoint> {
+        if (window < 2 || points.isEmpty()) return points
+        val result = ArrayList<SkiPoint>(points.size)
+        for (i in points.indices) {
+            val start = max(0, i - window + 1)
+            val slice = points.subList(start, i + 1)
+            val lat = slice.map { it.lat }.average()
+            val lon = slice.map { it.lon }.average()
+            result.add(points[i].copy(lat = lat, lon = lon))
+        }
+        return result
     }
 
     fun analyze(rawPoints: List<SkiPoint>): SkiStats {

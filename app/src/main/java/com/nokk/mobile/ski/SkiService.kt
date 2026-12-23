@@ -44,6 +44,7 @@ data class SkiLiveState(
     val startedAt: Long = 0L,
     val elapsedMs: Long = 0L,
     val points: List<SkiPoint> = emptyList(),
+    val rawPoints: List<SkiPoint> = emptyList(),
     val stats: SkiStats = SkiStats(),
     val barometer: Boolean = false,
     val waitingForGps: Boolean = false,
@@ -66,6 +67,8 @@ object SkiLive {
             recording = false,
             barometer = hasBarometer,
             waitingForGps = true,
+            rawPoints = emptyList(),
+            points = emptyList(),
         )
     }
 
@@ -75,13 +78,16 @@ object SkiLive {
 
     fun addPoint(point: SkiPoint) {
         _state.update { current ->
-            val points = current.points + point
+            val raw = current.rawPoints + point
+            val accepted = SkiCalc.filter(raw)
+            val shown = SkiCalc.smooth(accepted)
             current.copy(
-                points = points,
-                stats = SkiCalc.analyze(points),
+                rawPoints = raw,
+                points = shown,
+                stats = SkiCalc.analyze(raw),
                 waitingForGps = false,
             )
-                }
+        }
     }
 
 
@@ -271,7 +277,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         runCatching { locationManager.removeUpdates(this) }
         runCatching { sensorManager.unregisterListener(this) }
         val live = SkiLive.state.value
-        val points = live.points
+        val points = live.rawPoints
         var saved: SkiOuting? = null
         if (points.size >= 2) {
             val stats = SkiCalc.analyze(points)
@@ -322,8 +328,8 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             receiving = false
             stopVoice()
             val live = SkiLive.state.value
-            val stats = SkiCalc.analyze(live.points)
-            val accepted = SkiCalc.filter(live.points)
+            val stats = SkiCalc.analyze(live.rawPoints)
+            val accepted = SkiCalc.filter(live.rawPoints)
             if (accepted.size >= 2 && stats.distanceM > 0.0) {
                 store.save(
                     SkiOuting(
@@ -352,6 +358,9 @@ class SkiService : Service(), LocationListener, SensorEventListener {
 
     override fun onLocationChanged(location: Location) {
         if (!receiving) return
+        // Scarta letture GPS troppo vecchie: evita salti nel passato.
+        val nowMs = System.currentTimeMillis()
+        if (location.time > 0L && nowMs - location.time > 15_000L) return
         val gpsAltitude = if (location.hasAltitude()) location.altitude else null
         if (gpsAltitude != null) {
             lastGpsAltitude = gpsAltitude
@@ -369,12 +378,16 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             accuracyM = if (location.hasAccuracy()) location.accuracy else 0f,
             speedMps = if (location.hasSpeed() && location.speed >= 0f) location.speed else null,
         )
+        val rawBefore = SkiLive.state.value.rawPoints
+        val acceptedBefore = SkiCalc.filter(rawBefore)
+        val acceptedAfter = SkiCalc.filter(rawBefore + point)
+        val acceptedNow = acceptedAfter.size > acceptedBefore.size
         SkiLive.addPoint(point)
         com.nokk.mobile.widget.SkiWidgetUpdater.update(this)
         updateNotification()
         val shareState = SkiLiveShare.state.value
         val app = application as? com.nokk.mobile.NokkApplication
-        if (shareState.sharing && shareState.topic != null && app?.prefs?.locationSharing == true) {
+        if (acceptedNow && shareState.sharing && shareState.topic != null && app?.prefs?.locationSharing == true) {
             val now = System.currentTimeMillis()
             if (SkiLiveShare.shouldSend(now, shareState.lastSentMs)) {
                 val msg = SkiLiveShare.buildMessage(

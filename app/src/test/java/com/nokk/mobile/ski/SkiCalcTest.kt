@@ -41,8 +41,8 @@ class SkiCalcTest {
     fun ilFiltroScartaPuntiImprecisiTroppoViciniESalti() {
         val first = point(0.0, 1_000L, accuracy = 5f)
         assertTrue(SkiCalc.accept(null, first))
-        // Precisione peggiore di 35 m: scartato.
-        assertFalse(SkiCalc.accept(first, point(10.0, 2_000L, accuracy = 50f)))
+        // Precisione peggiore di 100 m: scartato.
+        assertFalse(SkiCalc.accept(first, point(10.0, 2_000L, accuracy = 120f)))
         // Meno di 2,5 m: rumore da fermo.
         assertFalse(SkiCalc.accept(first, point(1.0, 2_000L, accuracy = 5f)))
         // 200 m in un secondo: salto del GPS.
@@ -52,11 +52,50 @@ class SkiCalcTest {
     }
 
     @Test
+    fun ilFiltroScartaUnSaltoImpossibileNonConfermato() {
+        val raw = listOf(
+            point(0.0, 0L),
+            point(200.0, 1_000L), // salto impossibile
+            point(10.0, 2_000L), // torna vicino: il salto non è confermato
+        )
+        val filtered = SkiCalc.filter(raw)
+        assertEquals(2, filtered.size)
+        // La distanza resta quella del punto valido, senza il salto.
+        val stats = SkiCalc.analyze(raw)
+        assertEquals(10.0, stats.distanceM, 0.6)
+    }
+
+    @Test
+    fun isJumpRiconosceSaliteDisceseE30mInMenoDiUnSecondo() {
+        val first = point(0.0, 1_000L, altitude = 1500.0)
+        // 17 m/s in salita: salto.
+        assertTrue(SkiCalc.isJump(first, point(17.0, 2_000L, altitude = 1510.0)))
+        // 34 m/s in discesa: salto.
+        assertTrue(SkiCalc.isJump(first, point(34.0, 2_000L, altitude = 1490.0)))
+        // 31 m in mezzo secondo: salto.
+        assertTrue(SkiCalc.isJump(first, point(31.0, 1_500L, altitude = 1500.0)))
+        // 10 m/s: ok.
+        assertFalse(SkiCalc.isJump(first, point(10.0, 2_000L, altitude = 1500.0)))
+    }
+
+    @Test
+    fun smoothApplicaMediaMobileBreve() {
+        val raw = listOf(
+            point(0.0, 0L),
+            point(10.0, 1_000L),
+            point(20.0, 2_000L),
+        )
+        val smoothed = SkiCalc.smooth(raw, 2)
+        assertEquals(3, smoothed.size)
+        assertEquals(5.0, (smoothed[1].lat - 46.0) * 111194.9, 0.6)
+    }
+
+    @Test
     fun ilFiltroTieneSoloIPuntiValidi() {
         val raw = listOf(
             point(0.0, 0L),
             point(0.5, 1_000L), // troppo vicino
-            point(10.0, 2_000L, accuracy = 80f), // impreciso
+            point(10.0, 2_000L, accuracy = 120f), // impreciso
             point(10.0, 3_000L),
             point(20.0, 4_000L),
         )
