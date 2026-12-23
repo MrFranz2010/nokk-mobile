@@ -1,3 +1,14 @@
+NOKK Mobile 1.37
+
+Avvio senza crash (WorkManager inizializzato a mano):
+
+- WorkManager si inizializza esplicitamente in NokkApplication (Configuration.Provider + WorkManager.initialize), senza dipendere dall'auto-init via App Startup.
+- L'auto-inizializzazione di WorkManager via InitializationProvider è disattivata nel manifest unito (tools:node="remove").
+- scheduleJobWatch è avvolto in runCatching: anche se WorkManager fallisce, l'app parte e l'errore è scritto nel log.
+- Corregge il crash all'avvio «WorkManager is not initialized properly» segnalato sulla v1.36.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.36
 
 Avvio senza crash (processo :llm):
