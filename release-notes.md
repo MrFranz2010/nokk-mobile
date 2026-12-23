@@ -1,3 +1,13 @@
+NOKK Mobile 1.36
+
+Avvio senza crash (processo :llm):
+
+- L'app non chiama più WorkManager nel processo separato `:llm`: ora parte solo nel processo principale, dove WorkManager è inizializzato.
+- In `NokkApplication.onCreate` le inizializzazioni di stato e `scheduleJobWatch` girano solo nel processo principale; il processo `:llm` non tocca WorkManager né il modello.
+- Corregge il crash all'avvio «Unable to create application ... WorkManager is not initialized properly» segnalato sul log della v1.35.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.35
 
 Modello locale isolato:

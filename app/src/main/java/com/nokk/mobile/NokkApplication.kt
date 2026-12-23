@@ -27,6 +27,9 @@ class NokkApplication : Application() {
             com.nokk.mobile.data.ErrorLog.log(this, "UNCAUGHT", throwable, thread.name)
             defaultHandler?.uncaughtException(thread, throwable)
         }
+        // Il processo separato `:llm` non deve toccare WorkManager né lo stato
+        // dell'app principale: WorkManagerInitializer non gira in quel processo.
+        if (applicationInfo.processName != packageName) return
         prefs = NokkPrefs(this)
         client = NokkClient(prefs)
         updater = AppUpdater()
