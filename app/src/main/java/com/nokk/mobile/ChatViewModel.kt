@@ -1259,7 +1259,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         return@launch
                     }
                     val clearError = if (com.nokk.mobile.voice.isNetworkOrServerError(outcome.error)) {
-                        "Modello locale non pronto: scaricalo in Impostazioni."
+                        com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
                     } else {
                         outcome.error
                     }
@@ -1649,7 +1649,11 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         callback(if (prefs.shortVoiceReply) OfflineVoiceAnswer.shortenForVoice(reply) else reply)
                         return@launch
                     }
-                    _state.update { it.copy(sending = false, streaming = "", error = "Modello locale non pronto: scaricalo in Impostazioni.") }
+                    val notReadyMsg = if (localModelManager.isDownloaded())
+                        "Il PC non risponde. Il modello locale non ha capito la domanda: riprova o riformula."
+                    else
+                        "Modello locale non pronto: scaricalo in Impostazioni."
+                    _state.update { it.copy(sending = false, streaming = "", error = notReadyMsg) }
                     callback(null)
                     return@launch
                 }

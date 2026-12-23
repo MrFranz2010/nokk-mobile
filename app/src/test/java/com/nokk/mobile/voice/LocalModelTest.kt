@@ -102,4 +102,15 @@ class LocalModelTest {
         engine.close()
         assertTrue(engine.closed)
     }
+
+    @Test
+    fun messaggioModelloNonPronto() {
+        // Modello presente: niente "scaricalo".
+        val presente = com.nokk.mobile.voice.LocalModelManager.notReadyMessage(true)
+        assertFalse(presente.contains("scaricalo", ignoreCase = true))
+        assertTrue(presente.contains("PC non risponde"))
+        // Modello assente: messaggio attuale.
+        val assente = com.nokk.mobile.voice.LocalModelManager.notReadyMessage(false)
+        assertTrue(assente.contains("scaricalo", ignoreCase = true))
+    }
 }

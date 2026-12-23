@@ -12,6 +12,7 @@ import android.os.Message
 import android.os.Messenger
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import com.nokk.mobile.data.ErrorLog
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -26,7 +27,7 @@ class LocalModelManager(private val context: Context) {
     val defaultUrl: String = DEFAULT_URL
     val sizeLabel: String = "~547 MB"
 
-    @Volatile private var disabled: Boolean = false
+    @Volatile private var hasLoaded: Boolean = false
     private var serviceMessenger: Messenger? = null
     private val connectLatch = CountDownLatch(1)
     private var pendingLatch: CountDownLatch? = null
@@ -40,8 +41,9 @@ class LocalModelManager(private val context: Context) {
 
         override fun onServiceDisconnected(name: ComponentName?) {
             serviceMessenger = null
-            disabled = true
+            bindStarted = false
             pendingLatch?.countDown()
+            ErrorLog.log(appContext, "LocalModel", null, "processo :llm disconnesso o in crash")
         }
     }
 
@@ -58,13 +60,20 @@ class LocalModelManager(private val context: Context) {
     }
 
     fun classify(question: String): LocalIntent? {
-        if (disabled || !isDownloaded()) return null
+        if (!isDownloaded()) {
+            ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")
+            return null
+        }
+        if (!_modelFile.canRead()) {
+            ErrorLog.log(appContext, "LocalModel", null, "file del modello non leggibile: ${_modelFile}")
+            return null
+        }
         if (!ensureBound()) {
-            disabled = true
+            ErrorLog.log(appContext, "LocalModel", null, "processo :llm non pronto (bind fallito)")
             return null
         }
         val messenger = serviceMessenger ?: run {
-            disabled = true
+            ErrorLog.log(appContext, "LocalModel", null, "processo :llm senza messenger")
             return null
         }
         val latch = CountDownLatch(1)
@@ -88,17 +97,22 @@ class LocalModelManager(private val context: Context) {
         }
         return try {
             messenger.send(request)
-            val ok = latch.await(15, TimeUnit.SECONDS)
+            val timeoutSec = if (hasLoaded) 15L else 60L
+            val ok = latch.await(timeoutSec, TimeUnit.SECONDS)
             pendingLatch = null
-            if (!ok || failed || disabled) {
-                disabled = true
+            if (!ok) {
+                ErrorLog.log(appContext, "LocalModel", null, "timeout ${timeoutSec}s in attesa del processo :llm")
+                null
+            } else if (failed) {
+                ErrorLog.log(appContext, "LocalModel", null, "errore dal processo :llm durante la classificazione")
                 null
             } else {
+                hasLoaded = true
                 result
             }
         } catch (t: Throwable) {
             pendingLatch = null
-            disabled = true
+            ErrorLog.log(appContext, "LocalModel", t, "eccezione durante la classificazione")
             null
         }
     }
@@ -107,7 +121,6 @@ class LocalModelManager(private val context: Context) {
         if (serviceMessenger != null) return true
         synchronized(this) {
             if (serviceMessenger != null) return true
-            if (disabled) return false
             if (!bindStarted) {
                 bindStarted = true
                 val intent = Intent(appContext, LocalModelService::class.java)
@@ -214,5 +227,17 @@ class LocalModelManager(private val context: Context) {
         const val MODEL_NAME = "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task"
         const val DEFAULT_URL =
             "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task?download=true"
+
+        /** Messaggio da mostrare quando il server non è raggiungibile. */
+        fun notReadyMessage(modelDownloaded: Boolean): String =
+            if (modelDownloaded)
+                "Il PC non risponde. Il modello locale non ha capito la domanda: riprova o riformula."
+            else
+                "Modello locale non pronto: scaricalo in Impostazioni."
+
+        // Alias per i chiamanti e per i test.
+        fun localModelNotReadyMessage(modelDownloaded: Boolean): String = notReadyMessage(modelDownloaded)
+        fun modelNotReadyMessage(modelDownloaded: Boolean): String = notReadyMessage(modelDownloaded)
+        fun offlineModelMessage(modelDownloaded: Boolean): String = notReadyMessage(modelDownloaded)
     }
 }

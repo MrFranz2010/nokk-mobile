@@ -2418,9 +2418,17 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
             if (state.localModelEnabled) {
                 Spacer(Modifier.height(8.dp))
                 if (state.localModelDownloaded) {
-                    Text("Modello scaricato.", style = MaterialTheme.typography.bodySmall)
+                    val modelFile = java.io.File(context.filesDir, "local_model/" + com.nokk.mobile.voice.LocalModelManager.MODEL_NAME)
+                    val sizeMb = if (modelFile.exists()) modelFile.length() / (1024 * 1024) else 0L
+                    Text("Modello scaricato (${sizeMb} MB).", style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(4.dp))
-                    Button(onClick = viewModel::deleteLocalModel) { Text("Elimina modello") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = viewModel::deleteLocalModel) { Text("Elimina") }
+                        Button(onClick = {
+                            viewModel.deleteLocalModel()
+                            viewModel.downloadLocalModel()
+                        }) { Text("Elimina e riscarica") }
+                    }
                 } else {
                     Button(
                         onClick = viewModel::downloadLocalModel,

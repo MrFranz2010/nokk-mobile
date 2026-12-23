@@ -1,3 +1,15 @@
+NOKK Mobile 1.40
+
+Modello locale che risponde davvero:
+
+- Il messaggio quando il server non è raggiungibile ora dipende dal modello: se è scaricato non dice più «scaricalo», ma che il PC non risponde e il modello locale non ha capito la domanda.
+- `LocalModelManager.classify` non disabilita più il modello per sempre dopo un timeout o un errore: riprova alla domanda successiva e scrive il motivo in ErrorLog (timeout, crash del processo `:llm`, file non leggibile).
+- Primo caricamento del modello (547 MB) ha fino a 60 s; i successivi 15 s.
+- Nelle Impostazioni, accanto a «Modello scaricato», la dimensione del file e un pulsante «Elimina e riscarica» per file rotto.
+- Se il processo `:llm` va in crash, il motivo è nel log condivisibile.
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.39
 
 Download del modello locale più leggero:
