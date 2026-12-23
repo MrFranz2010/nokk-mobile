@@ -494,7 +494,7 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(when { downloadingModel -> "Download modello voce: $downloadProgress%"; else -> "Scarica modello voce" })
+                            Text(when { downloadingModel -> "Download modello voce: $downloadProgress% — puoi chiudere l'app."; else -> "Scarica modello voce" })
                         }
                         if (downloadError) {
                             Spacer(Modifier.height(4.dp))

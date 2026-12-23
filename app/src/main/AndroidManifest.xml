@@ -17,6 +17,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
@@ -90,6 +91,15 @@
             android:exported="false"
             android:process=":llm"
             android:label="Modello locale NOKK" />
+
+        <!-- Download del modello locale in un processo separato: non scalda
+             il processo principale e non tocca MediaPipe durante lo scaricamento. -->
+        <service
+            android:name=".voice.LocalModelDownloadService"
+            android:exported="false"
+            android:process=":download"
+            android:foregroundServiceType="dataSync"
+            android:label="Download modello NOKK" />
 
         <!-- Disattiva l'auto-init di WorkManager via App Startup: viene inizializzato
              a mano in NokkApplication (Configuration.Provider). -->

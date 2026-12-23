@@ -48,6 +48,7 @@ object VoskModel {
                     val buffer = ByteArray(64 * 1024)
                     var sum = 0L
                     var lastPercent = -1
+                    var lastProgressMs = 0L
                     while (true) {
                         val read = input.read(buffer)
                         if (read <= 0) break
@@ -55,8 +56,10 @@ object VoskModel {
                         sum += read
                         if (total > 0) {
                             val percent = (sum * 100 / total).toInt().coerceIn(0, 100)
-                            if (percent != lastPercent) {
+                            val now = System.currentTimeMillis()
+                            if (percent != lastPercent && now - lastProgressMs >= 500L) {
                                 lastPercent = percent
+                                lastProgressMs = now
                                 withContext(Dispatchers.Main) { onProgress(percent) }
                             }
                         }

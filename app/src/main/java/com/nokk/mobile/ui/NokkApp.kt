@@ -2428,6 +2428,8 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                     ) { Text(if (state.localModelDownloading) "Download..." else "Scarica modello (~547 MB)") }
                     if (state.localModelDownloading) {
                         Spacer(Modifier.height(4.dp))
+                        Text("Download in corso, puoi chiudere l'app.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(4.dp))
                         LinearProgressIndicator(progress = { state.localModelProgress / 100f }, modifier = Modifier.fillMaxWidth())
                     }
                     state.localModelError?.let { err ->

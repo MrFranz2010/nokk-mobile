@@ -1,3 +1,15 @@
+NOKK Mobile 1.39
+
+Download del modello locale più leggero:
+
+- Il download del modello (~547 MB) gira in un processo separato, non nel processo principale, e non tocca il motore MediaPipe durante lo scaricamento.
+- L'avanzamento si aggiorna al massimo ogni mezzo secondo, senza ridisegnare tutta la schermata a ogni blocco di byte.
+- Download a flusso continuo con buffer normale, senza riaprire connessioni o ricalcolare hash; nessun retry aggressivo.
+- Notifica "Download in corso, puoi chiudere l'app": il telefono può restare in tasca con lo schermo spento.
+- Durante il download si riducono i lavori non necessari (sensore GPS/barometro Sci e hey nokk quando non servono).
+
+Installa sopra la versione precedente: chat, bot, uscite sci, storico, voce in cuffia e sessione restano.
+
 NOKK Mobile 1.38
 
 Posizione sci più stabile:
