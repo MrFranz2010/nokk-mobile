@@ -56,6 +56,8 @@ data class SkiLiveState(
     val autoStopIdle: Boolean = false,
     /** Millisecondi che mancano al fermo automatico, se in attesa. */
     val autoStopRemainingMs: Long? = null,
+    /** Vero se la sessione è in pausa dall'utente. */
+    val paused: Boolean = false,
 )
 
 object SkiLive {
@@ -78,6 +80,7 @@ object SkiLive {
 
     fun addPoint(point: SkiPoint) {
         _state.update { current ->
+            if (current.paused) return@update current
             val raw = current.rawPoints + point
             val accepted = SkiCalc.filter(raw)
             val shown = SkiCalc.smooth(accepted)
@@ -170,6 +173,16 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             ACTION_STOP -> {
                 stopRecording()
                 return START_NOT_STICKY
+            }
+            ACTION_PAUSE -> {
+                SkiLive.update { it.copy(paused = true) }
+                updateNotification(force = true)
+                return START_STICKY
+            }
+            ACTION_RESUME -> {
+                SkiLive.update { it.copy(paused = false) }
+                updateNotification(force = true)
+                return START_STICKY
             }
             ACTION_LISTEN -> {
                 if (receiving) voiceHost?.trigger()
@@ -448,10 +461,10 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         if (manager.getNotificationChannel(CHANNEL_ID) != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Registrazione sci",
+            "Tracker sci",
             NotificationManager.IMPORTANCE_LOW,
         ).apply {
-            description = "Notifica fissa mentre NOKK registra l'uscita di sci."
+            description = "Notifica fissa con i dati live durante l'uscita di sci."
             setShowBadge(false)
         }
         manager.createNotificationChannel(channel)
@@ -525,7 +538,24 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             Intent(this, SkiService::class.java).setAction(ACTION_LISTEN),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = skiSessionNotificationText(live)
+        val compact = skiSessionNotificationCompact(live)
+        val expanded = skiSessionNotificationText(live)
+        val pauseAction = if (live.paused) {
+            PendingIntent.getService(
+                this,
+                5,
+                Intent(this, SkiService::class.java).setAction(ACTION_RESUME),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        } else {
+            PendingIntent.getService(
+                this,
+                6,
+                Intent(this, SkiService::class.java).setAction(ACTION_PAUSE),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+        val pauseLabel = if (live.paused) "Riprendi" else "Pausa"
         val openAction = PendingIntent.getActivity(
             this,
             4,
@@ -537,14 +567,17 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(com.nokk.mobile.R.drawable.ic_stat_ski)
-            .setContentTitle(skiSessionNotificationTitle())
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentTitle(compact)
+            .setContentText(expanded)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)
+            .addAction(0, pauseLabel, pauseAction)
             .addAction(0, "Termina", stop)
             .addAction(0, "Apri", openAction)
             .build()
@@ -567,7 +600,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
 
     private fun updateNotification(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (!force && now - lastNotificationMs < 30_000L) return
+        if (!force && now - lastNotificationMs < 2_000L) return
         lastNotificationMs = now
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         runCatching {
@@ -578,6 +611,8 @@ class SkiService : Service(), LocationListener, SensorEventListener {
     companion object {
         const val ACTION_START = "com.nokk.mobile.ski.action.START"
         const val ACTION_STOP = "com.nokk.mobile.ski.action.STOP"
+        const val ACTION_PAUSE = "com.nokk.mobile.ski.action.PAUSE"
+        const val ACTION_RESUME = "com.nokk.mobile.ski.action.RESUME"
         const val ACTION_LISTEN = "com.nokk.mobile.ski.action.LISTEN"
         const val EXTRA_OPEN_SCI = "open_sci"
         private const val CHANNEL_ID = "ski_recording"

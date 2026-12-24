@@ -816,6 +816,12 @@ object SkiCalc {
         return 44330.0 * (1.0 - (pressureHpa / 1013.25).pow(1.0 / 5.255))
     }
 
+    /** Stato attuale della sessione, ricavato dall'ultimo segmento della traccia. */
+    fun currentSkiState(points: List<SkiPoint>): SkiSegmentType {
+        val segs = segmentTrack(points)
+        return segs.lastOrNull()?.type ?: SkiSegmentType.PAUSE
+    }
+
     /** Somma le uscite di un giorno in un'unica statistica. */
     fun aggregate(outings: List<SkiOuting>): SkiStats {
         if (outings.isEmpty()) return SkiStats()

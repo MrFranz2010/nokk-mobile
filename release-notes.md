@@ -1,3 +1,15 @@
+NOKK Mobile 1.43
+
+Tracker sci nella notifica e nella notch:
+
+- Notifica in primo piano aggiornata ogni 2 secondi circa con velocità attuale, quota, stato (Sci/Impianto/Pausa).
+- Notifica espansa con distanza, durata, dislivello in discesa, numero di discese e velocità massima.
+- Azioni sulla notifica: Pausa/Riprendi e Termina sessione; toccando si apre NOKK Sci sulla mappa.
+- Canale dedicato «Tracker sci», notifica persistente, silenziosa, visibile in notch anche su HyperOS.
+- Se il permesso notifiche è negato, la registrazione continua comunque senza crash.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.42
 
 Sci: riconoscimento migliorato di discese, risalite e pause (ispirato a Ski Tracker / OpenTracks):
