@@ -1,3 +1,15 @@
+NOKK Mobile 1.41
+
+Sci: statistiche corrette con risalite escluse:
+
+- La traccia viene segmentata in tratti sci, risalita in impianto e pausa; solo i tratti sciati contano per distanza, discesa e velocità massima.
+- I picchi GPS impossibili (oltre 120 km/h) vengono scartati anche nella velocità massima.
+- La quota viene lisciata nel conteggio delle discese per ridurre i falsi positivi.
+- Tempi separati per sci, seggiovia e pausa, più discesa più alta e più lunga.
+- Test con traccia simulata (discese alternate a risalite, rumore GPS e quota).
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.40
 
 Modello locale che risponde davvero:

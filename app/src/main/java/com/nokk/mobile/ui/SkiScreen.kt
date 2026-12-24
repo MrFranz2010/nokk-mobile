@@ -445,10 +445,15 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                             "Velocità massima" to "${SkiCalc.formatKmh(stats.maxSpeedMps)} km/h",
                             "Media in movimento" to "${SkiCalc.formatKmh(stats.avgSpeedMps)} km/h",
                             "Tempo in movimento" to SkiCalc.formatDuration(stats.movingMs),
+                            "Tempo sci" to SkiCalc.formatDuration(stats.skiMs),
+                            "Tempo seggiovia" to SkiCalc.formatDuration(stats.liftMs),
+                            "Tempo pausa" to SkiCalc.formatDuration(stats.pauseMs),
                             "Quota" to (stats.altitudeM?.let { "${SkiCalc.formatMeters(it)} m" } ?: "—"),
                             "Dislivello discesa" to "${SkiCalc.formatMeters(stats.descentM)} m",
                             "Dislivello salita" to "${SkiCalc.formatMeters(stats.ascentM)} m",
-                            "Discese stimate" to stats.descents.toString(),
+                            "Discese" to stats.descents.toString(),
+                            "Discesa più alta" to "${SkiCalc.formatMeters(stats.maxDescentM)} m",
+                            "Discesa più lunga" to "${SkiCalc.formatKm(stats.longestDescentM)} km",
                         ),
                     )
                     Spacer(Modifier.height(6.dp))

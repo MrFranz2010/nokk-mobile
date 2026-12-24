@@ -193,6 +193,74 @@ class SkiCalcTest {
     }
 
     @Test
+    fun tracciaSimulataGiornataSci() {
+        val raw = mutableListOf<SkiPoint>()
+        var meters = 0.0
+        var time = 0L
+        // Discesa 1: 10 punti, scende di 200 m.
+        for (i in 0..9) {
+            raw += point(meters, time, altitude = 2000.0 - i * 20.0)
+            meters += 10.0
+            time += 1000L
+        }
+        // Risalita in seggiovia: 10 punti, sale di 200 m.
+        for (i in 0..9) {
+            raw += point(meters, time, altitude = 1800.0 + i * 20.0)
+            meters += 5.0
+            time += 1000L
+        }
+        // Pausa: punti fermi (filtrati, non contano).
+        for (i in 0..4) raw += point(meters, time + i * 1000L, altitude = 2000.0)
+        time += 5000L
+        // Discesa 2: 10 punti, scende di 200 m.
+        for (i in 0..9) {
+            raw += point(meters, time, altitude = 2000.0 - i * 20.0)
+            meters += 10.0
+            time += 1000L
+        }
+        // Punto impreciso (scartato).
+        raw += point(meters, time, altitude = 1500.0, accuracy = 150f)
+        time += 1000L
+        // Salto GPS impossibile (scartato).
+        raw += point(meters + 200.0, time, altitude = 1500.0)
+        time += 1000L
+        raw += point(meters + 10.0, time, altitude = 1500.0)
+
+        val stats = SkiCalc.analyze(raw)
+        assertEquals(2, stats.descents)
+        // Distanza solo in discesa: ~2 * 90 m (più piccoli tratti di transizione).
+        assertEquals(210.0, stats.distanceM, 30.0)
+        // Dislivello in discesa: accumulo su tutti i tratti in discesa.
+        assertEquals(700.0, stats.descentM, 80.0)
+        // Velocità massima filtrata: non oltre 36 km/h circa.
+        assertTrue(stats.maxSpeedKmh <= 40.0)
+        // Tempi separati.
+        assertTrue(stats.skiMs > 0L)
+        assertTrue(stats.liftMs > 0L)
+        assertTrue(stats.pauseMs >= 0L)
+        // Segmentazione classifica risalite.
+        val segments = SkiCalc.segmentTrack(raw)
+        assertTrue(segments.any { it.type == SkiSegmentType.LIFT })
+        assertTrue(segments.count { it.type == SkiSegmentType.SKI } >= 2)
+    }
+
+    @Test
+    fun piccoGpsAnomaloVieneFiltrato() {
+        val raw = mutableListOf<SkiPoint>()
+        // 5 punti normali a 10 m/s.
+        for (i in 0..4) raw += point(i * 10.0, i * 1000L, altitude = 1500.0)
+        // Picco: 100 m in 1 secondo (filtrato).
+        raw += point(100.0, 5_000L, altitude = 1490.0)
+        // Ritorno alla traccia.
+        raw += point(50.0, 6_000L, altitude = 1480.0)
+        val stats = SkiCalc.analyze(raw)
+        // La velocità massima non è il picco.
+        assertTrue(stats.maxSpeedKmh < 60.0)
+        // Il salto non viene contato nella distanza.
+        assertTrue(stats.distanceM < 200.0)
+    }
+
+    @Test
     fun quotaBarometricaRispettoAllaPressioneStandard() {
         assertEquals(0.0, SkiCalc.barometricAltitude(1013.25f), 0.05)
         // A 850 hPa l'atmosfera standard dà circa 1450 m.

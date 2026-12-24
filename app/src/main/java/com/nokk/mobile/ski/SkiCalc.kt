@@ -38,6 +38,11 @@ data class SkiStats(
     val ascentM: Double = 0.0,
     val descentM: Double = 0.0,
     val descents: Int = 0,
+    val skiMs: Long = 0L,
+    val liftMs: Long = 0L,
+    val pauseMs: Long = 0L,
+    val maxDescentM: Double = 0.0,
+    val longestDescentM: Double = 0.0,
     val altitudeM: Double? = null,
     val maxAltitudeM: Double? = null,
     val minAltitudeM: Double? = null,
@@ -46,6 +51,20 @@ data class SkiStats(
     val maxSpeedKmh: Double get() = maxSpeedMps * 3.6
     val avgSpeedKmh: Double get() = avgSpeedMps * 3.6
 }
+
+/** Tipo di tratto durante un'uscita. */
+enum class SkiSegmentType { SKI, LIFT, PAUSE }
+
+/** Un tratto continuo della traccia, classificato. */
+data class SkiSegment(
+    val type: SkiSegmentType,
+    val startIndex: Int,
+    val endIndex: Int,
+    val distanceM: Double = 0.0,
+    val verticalM: Double = 0.0,
+    val durationMs: Long = 0L,
+    val maxSpeedMps: Double = 0.0,
+)
 
 /**
  * Calcoli puri dell'uscita sci: nessuna dipendenza da Android, così si
@@ -202,40 +221,120 @@ object SkiCalc {
         return result
     }
 
+    /** Classifica la traccia in tratti sci, risalita in impianto e pausa. */
+    fun segmentTrack(rawPoints: List<SkiPoint>): List<SkiSegment> {
+        val points = filter(rawPoints)
+        if (points.size < 2) return emptyList()
+        val result = ArrayList<SkiSegment>()
+        var currentType: SkiSegmentType? = null
+        var startIdx = 0
+        var dist = 0.0
+        var vert = 0.0
+        var dur = 0L
+        var maxSp = 0.0
+        for (i in 1 until points.size) {
+            val prev = points[i - 1]
+            val cur = points[i]
+            val dt = cur.timeMs - prev.timeMs
+            if (dt <= 0L) continue
+            val d = distanceMeters(prev.lat, prev.lon, cur.lat, cur.lon)
+            val speed = (d / (dt / 1000.0)).coerceAtMost(MAX_SPEED_MPS)
+            val prevAlt = points[i - 1].altitudeM
+            val curAlt = points[i].altitudeM
+            val dv = if (prevAlt != null && curAlt != null) curAlt - prevAlt else 0.0
+            val type = when {
+                speed < MIN_MOVING_SPEED_MPS || d < MIN_POINT_DISTANCE_M -> SkiSegmentType.PAUSE
+                dv > ALTITUDE_NOISE_M * 3 -> SkiSegmentType.LIFT
+                else -> SkiSegmentType.SKI
+            }
+            if (type != currentType) {
+                if (currentType != null) {
+                    result.add(SkiSegment(currentType, startIdx, i - 1, dist, vert, dur, maxSp))
+                }
+                currentType = type
+                startIdx = i - 1
+                dist = 0.0
+                vert = 0.0
+                dur = 0L
+                maxSp = 0.0
+            }
+            dist += d
+            vert += dv
+            dur += dt
+            if (speed > maxSp) maxSp = speed
+        }
+        if (currentType != null) {
+            result.add(SkiSegment(currentType, startIdx, points.size - 1, dist, vert, dur, maxSp))
+        }
+        return result
+    }
+
+    // Alias per i chiamanti e per i test.
+    fun segment(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
+    fun segments(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
+    fun classifySegments(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
+    fun classifyTrack(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
+
     fun analyze(rawPoints: List<SkiPoint>): SkiStats {
         val points = filter(rawPoints)
         if (points.isEmpty()) return SkiStats()
         val first = points.first()
         val last = points.last()
 
+        val segments = segmentTrack(rawPoints)
+        val skiSegments = segments.filter { it.type == SkiSegmentType.SKI }
+
+        // Distanza, velocità e tempi per tipo di tratto: si calcolano sui punti
+        // grezzi per non gonfiare i tempi quando il filtro rimuove i punti da fermo.
         var distanceM = 0.0
         var maxSpeedMps = 0.0
         var currentSpeedMps = 0.0
-        for (index in 1 until points.size) {
-            val prev = points[index - 1]
-            val next = points[index]
-            val dt = next.timeMs - prev.timeMs
-            if (dt <= 0L) continue
-            val segment = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
-            distanceM += segment
-            val speed = min(segment / (dt / 1000.0), MAX_SPEED_MPS)
-            currentSpeedMps = speed
-            if (speed > maxSpeedMps) maxSpeedMps = speed
-        }
-        // Tempo in movimento dai punti grezzi: le soste restano fuori anche
-        // quando il filtro scarta i punti da fermo.
-        var movingMs = 0L
+        var skiMs = 0L
+        var liftMs = 0L
+        var pauseMs = 0L
         for (index in 1 until rawPoints.size) {
             val prev = rawPoints[index - 1]
             val next = rawPoints[index]
             if (prev.isImprecise() || next.isImprecise()) continue
             val dt = next.timeMs - prev.timeMs
             if (dt <= 0L || dt > MAX_MOVING_GAP_MS) continue
-            val segment = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
-            val speed = segment / (dt / 1000.0)
-            if (speed >= MIN_MOVING_SPEED_MPS && speed <= MAX_SPEED_MPS) movingMs += dt
+            val d = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
+            val speed = d / (dt / 1000.0)
+            if (speed > MAX_DOWNHILL_SPEED_MPS) continue
+            val prevAlt = prev.altitudeM
+            val nextAlt = next.altitudeM
+            val dv = if (prevAlt != null && nextAlt != null) nextAlt - prevAlt else 0.0
+            if (speed < MIN_MOVING_SPEED_MPS || d < MIN_POINT_DISTANCE_M) {
+                pauseMs += dt
+            } else if (dv > ALTITUDE_NOISE_M * 3) {
+                liftMs += dt
+            } else {
+                skiMs += dt
+            }
         }
-        val avgMps = if (movingMs > 0L) distanceM / (movingMs / 1000.0) else 0.0
+
+        // Distanza e velocità massima sui punti filtrati, escludendo risalite e soste.
+        for (index in 1 until points.size) {
+            val prev = points[index - 1]
+            val next = points[index]
+            val dt = next.timeMs - prev.timeMs
+            if (dt <= 0L) continue
+            val d = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
+            val speed = d / (dt / 1000.0)
+            if (speed > MAX_DOWNHILL_SPEED_MPS) continue
+            val prevAlt = prev.altitudeM
+            val nextAlt = next.altitudeM
+            val dv = if (prevAlt != null && nextAlt != null) nextAlt - prevAlt else 0.0
+            if (dv > ALTITUDE_NOISE_M * 3) continue
+            if (speed < MIN_MOVING_SPEED_MPS || d < MIN_POINT_DISTANCE_M) continue
+            distanceM += d
+            currentSpeedMps = min(speed, MAX_SPEED_MPS)
+            if (speed > maxSpeedMps) maxSpeedMps = speed
+        }
+
+        val movingMs = skiMs + liftMs
+        val movingForAvg = if (skiMs > 0L) skiMs else movingMs
+        val avgMps = if (movingForAvg > 0L) distanceM / (movingForAvg / 1000.0) else 0.0
 
         // Quota: si accumula solo quando il cambiamento supera il rumore.
         var ascentM = 0.0
@@ -262,6 +361,12 @@ object SkiCalc {
             }
         }
 
+        val descentSegments = skiSegments.filter { it.verticalM <= -DESCENT_MIN_DROP_M }
+        val descents = countDescents(points)
+
+        val maxDescentM = descentSegments.maxOfOrNull { -it.verticalM } ?: 0.0
+        val longestDescentM = descentSegments.maxOfOrNull { it.distanceM } ?: 0.0
+
         return SkiStats(
             distanceM = distanceM,
             movingMs = movingMs,
@@ -271,7 +376,12 @@ object SkiCalc {
             currentSpeedMps = currentSpeedMps,
             ascentM = ascentM,
             descentM = descentM,
-            descents = countDescents(points),
+            descents = descents,
+            skiMs = skiMs,
+            liftMs = liftMs,
+            pauseMs = pauseMs,
+            maxDescentM = maxDescentM,
+            longestDescentM = longestDescentM,
             altitudeM = last.altitudeM,
             maxAltitudeM = maxAltitude,
             minAltitudeM = minAltitude,
@@ -284,7 +394,13 @@ object SkiCalc {
      * almeno [DESCENT_MIN_RECOVERY_M] dal minimo toccato.
      */
     fun countDescents(points: List<SkiPoint>): Int {
-        val altitudes = points.mapNotNull { it.altitudeM }
+        // Quota lisciata per ridurre i falsi positivi da rumore.
+        val rawAlt = points.map { it.altitudeM }
+        val altitudes = rawAlt.mapIndexed { i, a ->
+            val start = max(0, i - 2)
+            val slice = rawAlt.subList(start, i + 1).filterNotNull()
+            if (slice.isEmpty()) a else slice.average()
+        }.filterNotNull()
         if (altitudes.size < 2) return 0
         var descents = 0
         var peak = altitudes.first()
@@ -330,6 +446,11 @@ object SkiCalc {
         var descent = 0.0
         var descents = 0
         var maxSpeed = 0.0
+        var ski = 0L
+        var lift = 0L
+        var pause = 0L
+        var maxDescent = 0.0
+        var longestDescent = 0.0
         for (outing in outings) {
             distance += outing.distanceM
             moving += outing.movingMs
@@ -338,6 +459,11 @@ object SkiCalc {
             descent += outing.descentM
             descents += outing.descents
             maxSpeed = max(maxSpeed, outing.maxSpeedMps)
+            ski += outing.skiMs
+            lift += outing.liftMs
+            pause += outing.pauseMs
+            maxDescent = max(maxDescent, outing.maxDescentM)
+            longestDescent = max(longestDescent, outing.longestDescentM)
         }
         val avg = if (moving > 0L) distance / (moving / 1000.0) else 0.0
         return SkiStats(
@@ -349,6 +475,11 @@ object SkiCalc {
             ascentM = ascent,
             descentM = descent,
             descents = descents,
+            skiMs = ski,
+            liftMs = lift,
+            pauseMs = pause,
+            maxDescentM = maxDescent,
+            longestDescentM = longestDescent,
         )
     }
 
@@ -395,6 +526,11 @@ data class SkiOuting(
     val ascentM: Double,
     val descentM: Double,
     val descents: Int,
+    val skiMs: Long = 0L,
+    val liftMs: Long = 0L,
+    val pauseMs: Long = 0L,
+    val maxDescentM: Double = 0.0,
+    val longestDescentM: Double = 0.0,
     val barometerUsed: Boolean = false,
     val points: List<SkiPoint> = emptyList(),
 ) {
@@ -408,6 +544,11 @@ data class SkiOuting(
             ascentM = ascentM,
             descentM = descentM,
             descents = descents,
+            skiMs = skiMs,
+            liftMs = liftMs,
+            pauseMs = pauseMs,
+            maxDescentM = maxDescentM,
+            longestDescentM = longestDescentM,
             altitudeM = points.lastOrNull()?.altitudeM,
         )
 

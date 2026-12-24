@@ -65,6 +65,11 @@ fun encodeSkiOutings(outings: List<SkiOuting>): String {
                 .put("ascent_m", outing.ascentM)
                 .put("descent_m", outing.descentM)
                 .put("descents", outing.descents)
+                .put("ski_ms", outing.skiMs)
+                .put("lift_ms", outing.liftMs)
+                .put("pause_ms", outing.pauseMs)
+                .put("max_descent_m", outing.maxDescentM)
+                .put("longest_descent_m", outing.longestDescentM)
                 .put("barometer", outing.barometerUsed)
                 .put("points", points),
         )
@@ -111,6 +116,11 @@ fun decodeSkiOutings(raw: String): List<SkiOuting> {
                         ascentM = item.optDouble("ascent_m"),
                         descentM = item.optDouble("descent_m"),
                         descents = item.optInt("descents"),
+                        skiMs = item.optLong("ski_ms"),
+                        liftMs = item.optLong("lift_ms"),
+                        pauseMs = item.optLong("pause_ms"),
+                        maxDescentM = item.optDouble("max_descent_m"),
+                        longestDescentM = item.optDouble("longest_descent_m"),
                         barometerUsed = item.optBoolean("barometer", false),
                         points = points,
                     ),
