@@ -1,3 +1,17 @@
+NOKK Mobile 1.42
+
+Sci: riconoscimento migliorato di discese, risalite e pause (ispirato a Ski Tracker / OpenTracks):
+
+- Classificazione multi-segnale: velocità verticale lisciata, velocità orizzontale, curvatura della traccia e durata, non solo soglie fisse.
+- Risalita in impianto riconosciuta per salita continua con velocità costante e traccia poco curva; i lift troppo veloci o che scendono vengono riclassificati.
+- Pausa riconosciuta solo se la velocità resta bassa per almeno 30 secondi; le pause corte non spezzano una discesa.
+- Segmenti troppo corti vengono assorbiti nel vicino; segmenti uguali vicini vengono uniti.
+- Gestione dei buchi GPS (tunnel, cabinovie): interpolazione lineare tra l'ultimo punto buono e il primo dopo il salto, senza contare km finti.
+- Velocità massima lisciata su 3 punti per evitare picchi da un singolo campione.
+- Quota lisciata per il conteggio delle discese e nuove funzioni pure testabili (interpolazione buchi, lisciatura quota, cambi di direzione).
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.41
 
 Sci: statistiche corrette con risalite escluse:

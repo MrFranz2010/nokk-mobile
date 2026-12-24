@@ -105,6 +105,32 @@ object SkiCalc {
     /** Risalita minima che chiude una discesa e apre la successiva. */
     const val DESCENT_MIN_RECOVERY_M = 8.0
 
+    // --- Parametri di classificazione multi-segnale (ispirati a Ski Tracker / OpenTracks) ---
+    /** Velocità orizzontale sotto la quale si considera pausa (km/h). */
+    const val PAUSE_SPEED_THRESHOLD_KMH = 2.0
+    /** Durata minima di una pausa per essere un segmento PAUSE (s). */
+    const val PAUSE_MIN_DURATION_S = 30.0
+    /** Finestra per la velocità media usata nella pausa (punti). */
+    const val PAUSE_WINDOW = 10
+    /** Finestra per la velocità verticale lisciata (punti). */
+    const val SMVR_WINDOW = 15
+    /** Soglia di velocità verticale lisciata per classificare LIFT (m/s). */
+    const val SMVR_LIFT_THRESHOLD_MPS = 0.08
+    /** Durata minima di un segmento per non essere assorbito (s). */
+    const val MIN_SEGMENT_DURATION_S = 5.0
+    /** Salita minima (m) che fa diventare un run in un lift. */
+    const val PLAUSIBILITY_RUN_UPHILL_M = 20.0
+    /** Velocità massima di un lift (km/h): oltre, è una discesa. */
+    const val PLAUSIBILITY_LIFT_MAX_SPEED_KMH = 50.0
+    /** Durata minima (s) per assorbire una pausa corta tra due lift. */
+    const val PLAUSIBILITY_LIFT_PAUSE_MERGE_S = 90.0
+    /** Velocità minima media (km/h) di un run; sotto, diventa pausa. */
+    const val PLAUSIBILITY_RUN_MIN_SPEED_KMH = 3.0
+    /** Variazione di direzione minima (gradi) per contare una curva. */
+    const val CURVATURE_MIN_ANGLE_DEG = 30.0
+    /** Numero di cambi di direzione oltre il quale un lift diventa run. */
+    const val LIFT_MAX_DIRECTION_CHANGES = 6
+
     /** Distanza in metri tra due coordinate (formula dell'emisenoverso). */
     fun distanceMeters(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val earthRadius = 6_371_000.0
@@ -113,6 +139,34 @@ object SkiCalc {
         val a = sin(dLat / 2).pow(2) +
             cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
         return 2 * earthRadius * asin(min(1.0, sqrt(a)))
+    }
+
+    /** Direzione (bearing) in gradi tra due punti. */
+    fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val dLon = Math.toRadians(lon2 - lon1)
+        val y = sin(dLon) * cos(Math.toRadians(lat2))
+        val x = cos(Math.toRadians(lat1)) * sin(Math.toRadians(lat2)) -
+            sin(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * cos(dLon)
+        return Math.toDegrees(kotlin.math.atan2(y, x))
+    }
+
+    /** Conta i cambi di direzione significativi in un intervallo di punti. */
+    fun countDirectionChanges(points: List<SkiPoint>, startIndex: Int, endIndex: Int): Int {
+        if (endIndex - startIndex < 2) return 0
+        val bearings = ArrayList<Double>()
+        for (j in startIndex until endIndex) {
+            val dlat = points[j + 1].lat - points[j].lat
+            val dlon = points[j + 1].lon - points[j].lon
+            if (kotlin.math.abs(dlat) < 1e-8 && kotlin.math.abs(dlon) < 1e-8) continue
+            bearings.add(bearing(points[j].lat, points[j].lon, points[j + 1].lat, points[j + 1].lon))
+        }
+        var changes = 0
+        for (j in 1 until bearings.size) {
+            var diff = kotlin.math.abs(bearings[j] - bearings[j - 1])
+            if (diff > 180.0) diff = 360.0 - diff
+            if (diff > CURVATURE_MIN_ANGLE_DEG) changes++
+        }
+        return changes
     }
 
     private fun SkiPoint.isImprecise(): Boolean = accuracyM > 0f && accuracyM > MAX_ACCURACY_M
@@ -160,7 +214,6 @@ object SkiCalc {
             }
             if (accepted.isEmpty()) {
                 if (pending == null) accepted.add(point) else {
-                    // Un pending senza base: lo scartiamo.
                     pending = null
                     pendingCount = 0
                     accepted.add(point)
@@ -175,16 +228,13 @@ object SkiCalc {
                     pending = point
                     pendingCount = 1
                 }
-                // Altri scarti (troppo vicino, timestamp vecchio): ignorati.
             } else {
                 val p = pending!!
                 if (accept(last, point)) {
-                    // Il punto segue la traccia precedente: il pending era un errore.
                     pending = null
                     pendingCount = 0
                     accepted.add(point)
                 } else if (isJump(p, point)) {
-                    // Nuovo salto: sostituisce il pending precedente.
                     pending = point
                     pendingCount = 1
                 } else if (accept(p, point)) {
@@ -201,7 +251,6 @@ object SkiCalc {
                         }
                     }
                 }
-                // Altrimenti si tiene il pending e si ignora il punto.
             }
         }
         return accepted
@@ -221,50 +270,232 @@ object SkiCalc {
         return result
     }
 
+    /** Lisciatura leggera della quota (media mobile) per ridurre il rumore. */
+    fun smoothAltitude(points: List<SkiPoint>, window: Int = SMOOTHING_WINDOW): List<SkiPoint> {
+        if (window < 2 || points.isEmpty()) return points
+        val result = ArrayList<SkiPoint>(points.size)
+        for (i in points.indices) {
+            val start = max(0, i - window + 1)
+            val slice = points.subList(start, i + 1)
+            val alt = slice.mapNotNull { it.altitudeM }.takeIf { it.isNotEmpty() }?.average()
+            result.add(points[i].copy(altitudeM = alt ?: points[i].altitudeM))
+        }
+        return result
+    }
+
+    /** Alias per i chiamanti e per i test. */
+    fun smoothAltitudes(points: List<SkiPoint>, window: Int = SMOOTHING_WINDOW): List<SkiPoint> =
+        smoothAltitude(points, window)
+
+    /**
+     * Corregge i buchi GPS (tunnel, cabinovie): quando il segnale si perde il
+     * telefono resta fermo, poi ricompare con un salto enorme. Si interpola
+     * linearmente lat/lon/quota tra l'ultimo punto buono e il primo dopo il
+     * salto, distribuendo il movimento nel tempo. Non conta km finti.
+     */
+    fun interpolateGpsGaps(points: List<SkiPoint>): List<SkiPoint> {
+        return fixGpsJumps(points)
+    }
+
+    fun fixGpsJumps(points: List<SkiPoint>): List<SkiPoint> {
+        return correctGpsJumps(points)
+    }
+
+    fun correctGpsJumps(points: List<SkiPoint>): List<SkiPoint> {
+        return bridgeGpsGaps(points)
+    }
+
+    fun bridgeGpsGaps(points: List<SkiPoint>): List<SkiPoint> {
+        if (points.size < 5) return points.toList()
+        val jumpThresholdMps = MAX_DOWNHILL_SPEED_MPS * 1.25 // 150 km/h circa
+        val jumpMinDistanceM = 80.0
+        val stuckSpeedMps = 0.5
+        val result = points.map { it.copy() }.toMutableList()
+        val n = result.size
+
+        // velocità e distanze grezze
+        val rawSpeeds = DoubleArray(n)
+        val rawDists = DoubleArray(n)
+        for (i in 1 until n) {
+            val dt = ((result[i].timeMs - result[i - 1].timeMs) / 1000.0).coerceAtLeast(0.1)
+            val d = distanceMeters(result[i - 1].lat, result[i - 1].lon, result[i].lat, result[i].lon)
+            rawDists[i] = d
+            rawSpeeds[i] = d / dt
+        }
+
+        val jumpIndices = ArrayList<Int>()
+        for (i in 1 until n) {
+            if (rawSpeeds[i] > jumpThresholdMps && rawDists[i] > jumpMinDistanceM) jumpIndices.add(i)
+        }
+        if (jumpIndices.isEmpty()) return result
+
+        val processed = HashSet<Int>()
+        for (ji in jumpIndices) {
+            if (ji in processed) continue
+            // trova inizio "stuck"
+            var stuckStart = ji
+            for (k in (ji - 1) downTo max(1, ji - 300)) {
+                if (rawSpeeds[k] <= stuckSpeedMps) stuckStart = k else break
+            }
+            // trova fine salto
+            var jumpEnd = ji
+            for (k in (ji + 1) until min(n, ji + 5)) {
+                if (rawSpeeds[k] > jumpThresholdMps * 0.3) {
+                    jumpEnd = k
+                    processed.add(k)
+                } else break
+            }
+            jumpEnd = min(jumpEnd + 2, n - 2)
+            val anchorBefore = max(0, stuckStart - 1)
+            val anchorAfter = min(n - 1, jumpEnd + 1)
+            if (anchorBefore == anchorAfter) continue
+            val totalSeconds = (result[anchorAfter].timeMs - result[anchorBefore].timeMs) / 1000.0
+            if (totalSeconds <= 0.0) continue
+
+            for (j in (anchorBefore + 1) until anchorAfter) {
+                val elapsed = (result[j].timeMs - result[anchorBefore].timeMs) / 1000.0
+                val frac = (elapsed / totalSeconds).coerceIn(0.0, 1.0)
+                val newLat = result[anchorBefore].lat + frac * (result[anchorAfter].lat - result[anchorBefore].lat)
+                val newLon = result[anchorBefore].lon + frac * (result[anchorAfter].lon - result[anchorBefore].lon)
+                val a0 = result[anchorBefore].altitudeM
+                val a1 = result[anchorAfter].altitudeM
+                val newAlt = if (a0 != null && a1 != null) a0 + frac * (a1 - a0) else result[j].altitudeM
+                result[j] = result[j].copy(lat = newLat, lon = newLon, altitudeM = newAlt)
+            }
+        }
+        return result
+    }
+
+    fun detectGpsJumps(points: List<SkiPoint>): List<Int> {
+        if (points.size < 2) return emptyList()
+        val out = ArrayList<Int>()
+        for (i in 1 until points.size) {
+            val dt = (points[i].timeMs - points[i - 1].timeMs) / 1000.0
+            if (dt <= 0) continue
+            val d = distanceMeters(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
+            if (d / dt > MAX_DOWNHILL_SPEED_MPS * 1.25 && d > 80.0) out.add(i)
+        }
+        return out
+    }
+
     /** Classifica la traccia in tratti sci, risalita in impianto e pausa. */
     fun segmentTrack(rawPoints: List<SkiPoint>): List<SkiSegment> {
         val points = filter(rawPoints)
         if (points.size < 2) return emptyList()
+        val n = points.size
+
+        // --- 1. Pausa: velocità media sotto soglia per durata sufficiente ---
+        val labels = Array(n) { "active" }
+        val speedsKmh = DoubleArray(n)
+        for (i in 0 until n) {
+            if (i == 0) {
+                speedsKmh[i] = 0.0
+            } else {
+                val dt = (points[i].timeMs - points[i - 1].timeMs) / 1000.0
+                if (dt <= 0) speedsKmh[i] = 0.0
+                else {
+                    val d = distanceMeters(points[i - 1].lat, points[i - 1].lon, points[i].lat, points[i].lon)
+                    speedsKmh[i] = (d / dt) * 3.6
+                }
+            }
+        }
+        val window = min(PAUSE_WINDOW, n).coerceAtLeast(1)
+        val avgSpeeds = DoubleArray(n)
+        for (i in 0 until n) {
+            val start = max(0, i - window / 2)
+            val end = min(n, i + window / 2 + 1)
+            var sum = 0.0
+            for (j in start until end) sum += speedsKmh[j]
+            avgSpeeds[i] = sum / (end - start).coerceAtLeast(1)
+        }
+        for (i in 0 until n) {
+            if (avgSpeeds[i] < PAUSE_SPEED_THRESHOLD_KMH) labels[i] = "pause_candidate"
+        }
+        // consolida pause candidate
+        var i = 0
+        while (i < n) {
+            if (labels[i] == "pause_candidate") {
+                val start = i
+                while (i < n && labels[i] == "pause_candidate") i++
+                val end = i - 1
+                val duration = (points[end].timeMs - points[start].timeMs) / 1000.0
+                if (duration >= PAUSE_MIN_DURATION_S) {
+                    for (j in start..end) labels[j] = "break"
+                } else {
+                    for (j in start..end) labels[j] = "active"
+                }
+            } else i++
+        }
+
+        // --- 2. Velocità verticale lisciata per lift/run ---
+        val vr = DoubleArray(n)
+        for (idx in 1 until n) {
+            val dt = (points[idx].timeMs - points[idx - 1].timeMs) / 1000.0
+            if (dt > 0) {
+                val a0 = points[idx - 1].altitudeM
+                val a1 = points[idx].altitudeM
+                if (a0 != null && a1 != null) vr[idx] = (a1 - a0) / dt
+            }
+        }
+        val halfW = SMVR_WINDOW / 2
+        val smvr = DoubleArray(n)
+        for (idx in 0 until n) {
+            val start = max(0, idx - halfW)
+            val end = min(n, idx + halfW + 1)
+            var sum = 0.0
+            for (j in start until end) sum += vr[j]
+            smvr[idx] = sum / (end - start).coerceAtLeast(1)
+        }
+        for (idx in 0 until n) {
+            if (labels[idx] == "active") {
+                labels[idx] = if (smvr[idx] > SMVR_LIFT_THRESHOLD_MPS) "lift" else "run"
+            }
+        }
+
+        // --- 3. Blocchi contigui ---
+        val rawSegments = labelsToSegments(labels, points)
+
+        // --- 4. Plausibilità ---
+        val checked = plausibilityChecks(rawSegments, points)
+
+        // --- 5. Assorbi segmenti corti ---
+        val absorbed = absorbShortSegments(checked, points)
+
+        // --- 6. Unisci vicini uguali ---
+        val merged = mergeSameNeighbors(absorbed)
+
+        // --- 7. Unisci pause corte tra due lift nel lift ---
+        val enforced = enforceLiftRunPattern(merged, points)
+
+        // --- 8. Costruisci SkiSegment con indici nei punti filtrati ---
         val result = ArrayList<SkiSegment>()
-        var currentType: SkiSegmentType? = null
-        var startIdx = 0
-        var dist = 0.0
-        var vert = 0.0
-        var dur = 0L
-        var maxSp = 0.0
-        for (i in 1 until points.size) {
-            val prev = points[i - 1]
-            val cur = points[i]
-            val dt = cur.timeMs - prev.timeMs
-            if (dt <= 0L) continue
-            val d = distanceMeters(prev.lat, prev.lon, cur.lat, cur.lon)
-            val speed = (d / (dt / 1000.0)).coerceAtMost(MAX_SPEED_MPS)
-            val prevAlt = points[i - 1].altitudeM
-            val curAlt = points[i].altitudeM
-            val dv = if (prevAlt != null && curAlt != null) curAlt - prevAlt else 0.0
-            val type = when {
-                speed < MIN_MOVING_SPEED_MPS || d < MIN_POINT_DISTANCE_M -> SkiSegmentType.PAUSE
-                dv > ALTITUDE_NOISE_M * 3 -> SkiSegmentType.LIFT
+        for (seg in enforced) {
+            val si = seg.startIdx
+            val ei = seg.endIdx
+            if (si > ei) continue
+            var dist = 0.0
+            var vert = 0.0
+            var dur = 0L
+            var maxSp = 0.0
+            for (j in si until ei) {
+                val d = distanceMeters(points[j].lat, points[j].lon, points[j + 1].lat, points[j + 1].lon)
+                dist += d
+                val dt = points[j + 1].timeMs - points[j].timeMs
+                if (dt > 0) {
+                    val sp = (d / (dt / 1000.0)).coerceAtMost(MAX_SPEED_MPS)
+                    if (sp > maxSp) maxSp = sp
+                }
+                val a0 = points[j].altitudeM
+                val a1 = points[j + 1].altitudeM
+                if (a0 != null && a1 != null) vert += a1 - a0
+                dur += (points[j + 1].timeMs - points[j].timeMs).coerceAtLeast(0L)
+            }
+            val type = when (seg.type) {
+                "lift" -> SkiSegmentType.LIFT
+                "break" -> SkiSegmentType.PAUSE
                 else -> SkiSegmentType.SKI
             }
-            if (type != currentType) {
-                if (currentType != null) {
-                    result.add(SkiSegment(currentType, startIdx, i - 1, dist, vert, dur, maxSp))
-                }
-                currentType = type
-                startIdx = i - 1
-                dist = 0.0
-                vert = 0.0
-                dur = 0L
-                maxSp = 0.0
-            }
-            dist += d
-            vert += dv
-            dur += dt
-            if (speed > maxSp) maxSp = speed
-        }
-        if (currentType != null) {
-            result.add(SkiSegment(currentType, startIdx, points.size - 1, dist, vert, dur, maxSp))
+            result.add(SkiSegment(type, si, ei, dist, vert, dur, maxSp))
         }
         return result
     }
@@ -274,6 +505,130 @@ object SkiCalc {
     fun segments(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
     fun classifySegments(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
     fun classifyTrack(points: List<SkiPoint>): List<SkiSegment> = segmentTrack(points)
+
+    // --- helper data class for internal segment ---
+    private data class Seg(var type: String, var startIdx: Int, var endIdx: Int)
+
+    private fun labelsToSegments(labels: Array<String>, points: List<SkiPoint>): ArrayList<Seg> {
+        val out = ArrayList<Seg>()
+        var i = 0
+        val n = labels.size
+        while (i < n) {
+            val t = labels[i]
+            val start = i
+            while (i < n && labels[i] == t) i++
+            out.add(Seg(t, start, i - 1))
+        }
+        return out
+    }
+
+    private fun plausibilityChecks(segments: ArrayList<Seg>, points: List<SkiPoint>): ArrayList<Seg> {
+        val out = ArrayList(segments)
+        for (seg in out) {
+            val si = seg.startIdx
+            val ei = seg.endIdx
+            if (si >= ei) continue
+            val eleDelta = (points[ei].altitudeM ?: 0.0) - (points[si].altitudeM ?: 0.0)
+            val duration = (points[ei].timeMs - points[si].timeMs) / 1000.0
+            if (duration <= 0) continue
+            val segSpeeds = ArrayList<Double>()
+            for (j in si..ei) {
+                if (j == 0) continue
+                val dt = (points[j].timeMs - points[j - 1].timeMs) / 1000.0
+                if (dt <= 0) continue
+                val d = distanceMeters(points[j - 1].lat, points[j - 1].lon, points[j].lat, points[j].lon)
+                segSpeeds.add((d / dt) * 3.6)
+            }
+            val avgSpeed = if (segSpeeds.isEmpty()) 0.0 else segSpeeds.average()
+            val maxSpeed = if (segSpeeds.isEmpty()) 0.0 else segSpeeds.maxOrNull() ?: 0.0
+            // run che sale troppo -> lift
+            if (seg.type == "run" && eleDelta > PLAUSIBILITY_RUN_UPHILL_M) seg.type = "lift"
+            // lift troppo veloce -> run
+            if (seg.type == "lift" && maxSpeed > PLAUSIBILITY_LIFT_MAX_SPEED_KMH) seg.type = "run"
+            // lift che scende -> run
+            if (seg.type == "lift" && eleDelta < -30.0) seg.type = "run"
+            // lift con poca salita su lunga durata -> pausa
+            if (seg.type == "lift" && duration > 120.0) {
+                val vertRate = eleDelta / duration
+                if (vertRate < 0.05 && eleDelta < 50.0) seg.type = "break"
+            }
+            // run molto lento -> pausa
+            if (seg.type == "run" && avgSpeed < PLAUSIBILITY_RUN_MIN_SPEED_KMH && duration > 60.0) {
+                seg.type = "break"
+            }
+            // lift con troppe curve -> run
+            if (seg.type == "lift") {
+                val changes = countDirectionChanges(points, si, ei)
+                if (changes > LIFT_MAX_DIRECTION_CHANGES) seg.type = "run"
+            }
+        }
+        return out
+    }
+
+    private fun absorbShortSegments(segments: ArrayList<Seg>, points: List<SkiPoint>): ArrayList<Seg> {
+        val out = ArrayList(segments)
+        var changed = true
+        while (changed && out.size > 1) {
+            changed = false
+            var idx = 0
+            while (idx < out.size) {
+                val seg = out[idx]
+                val si = seg.startIdx
+                val ei = seg.endIdx
+                val dur = (points[ei].timeMs - points[si].timeMs) / 1000.0
+                if (dur < MIN_SEGMENT_DURATION_S) {
+                    if (idx > 0) {
+                        out[idx - 1].endIdx = seg.endIdx
+                    } else if (idx < out.size - 1) {
+                        out[idx + 1].startIdx = seg.startIdx
+                    }
+                    out.removeAt(idx)
+                    changed = true
+                    break
+                }
+                idx++
+            }
+        }
+        return out
+    }
+
+    private fun mergeSameNeighbors(segments: ArrayList<Seg>): ArrayList<Seg> {
+        if (segments.isEmpty()) return segments
+        val merged = ArrayList<Seg>()
+        merged.add(Seg(segments[0].type, segments[0].startIdx, segments[0].endIdx))
+        for (seg in segments.drop(1)) {
+            if (seg.type == merged.last().type) {
+                merged.last().endIdx = seg.endIdx
+            } else {
+                merged.add(Seg(seg.type, seg.startIdx, seg.endIdx))
+            }
+        }
+        return merged
+    }
+
+    private fun enforceLiftRunPattern(segments: ArrayList<Seg>, points: List<SkiPoint>): ArrayList<Seg> {
+        if (segments.size < 3) return segments
+        val out = ArrayList(segments)
+        var changed = true
+        while (changed) {
+            changed = false
+            for (idx in 1 until out.size - 1) {
+                if (out[idx].type == "break" && out[idx - 1].type == "lift" && out[idx + 1].type == "lift") {
+                    val dur = (points[out[idx].endIdx].timeMs - points[out[idx].startIdx].timeMs) / 1000.0
+                    if (dur < PLAUSIBILITY_LIFT_PAUSE_MERGE_S) {
+                        out[idx].type = "lift"
+                        // merge
+                        val merged = mergeSameNeighbors(out)
+                        out.clear()
+                        out.addAll(merged)
+                        changed = true
+                        break
+                    }
+                }
+            }
+        }
+        return out
+    }
 
     fun analyze(rawPoints: List<SkiPoint>): SkiStats {
         val points = filter(rawPoints)
@@ -314,6 +669,19 @@ object SkiCalc {
         }
 
         // Distanza e velocità massima sui punti filtrati, escludendo risalite e soste.
+        // Velocità massima lisciata su 3 punti per evitare picchi da un singolo campione.
+        val filteredSpeeds = DoubleArray(points.size)
+        for (index in 1 until points.size) {
+            val prev = points[index - 1]
+            val next = points[index]
+            val dt = next.timeMs - prev.timeMs
+            if (dt <= 0L) {
+                filteredSpeeds[index] = 0.0
+                continue
+            }
+            val d = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
+            filteredSpeeds[index] = (d / (dt / 1000.0)).coerceAtMost(MAX_DOWNHILL_SPEED_MPS)
+        }
         for (index in 1 until points.size) {
             val prev = points[index - 1]
             val next = points[index]
@@ -329,7 +697,19 @@ object SkiCalc {
             if (speed < MIN_MOVING_SPEED_MPS || d < MIN_POINT_DISTANCE_M) continue
             distanceM += d
             currentSpeedMps = min(speed, MAX_SPEED_MPS)
-            if (speed > maxSpeedMps) maxSpeedMps = speed
+            // media mobile a 3 punti per la velocità massima
+            val i0 = max(0, index - 1)
+            val i2 = min(points.size - 1, index + 1)
+            var smoothed = 0.0
+            var cnt = 0
+            for (k in i0..i2) {
+                if (filteredSpeeds.getOrElse(k) { 0.0 } > 0.0) {
+                    smoothed += filteredSpeeds[k]
+                    cnt++
+                }
+            }
+            val peakSpeed = if (cnt > 0) smoothed / cnt else speed
+            if (peakSpeed > maxSpeedMps) maxSpeedMps = peakSpeed
         }
 
         val movingMs = skiMs + liftMs
