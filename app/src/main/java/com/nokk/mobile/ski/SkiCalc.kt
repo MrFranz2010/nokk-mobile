@@ -851,7 +851,12 @@ object SkiCalc {
         if (outing.points.size < 2) {
             return if (outing.totalMs >= 10_000L && outing.distanceM > 0.0) outing else null
         }
-        val stats = analyze(outing.points)
+        // Normalizza la quota: le uscite vecchie possono avere solo la quota GPS.
+        val normalizedPoints = outing.points.map { point ->
+            if (point.altitudeM == null && point.gpsAltitudeM != null) point.copy(altitudeM = point.gpsAltitudeM)
+            else point
+        }
+        val stats = analyze(normalizedPoints)
         if (stats.distanceM <= 0.0 || stats.totalMs < 10_000L) return null
         return outing.copy(
             distanceM = stats.distanceM,
@@ -867,7 +872,8 @@ object SkiCalc {
             pauseMs = stats.pauseMs,
             maxDescentM = stats.maxDescentM,
             longestDescentM = stats.longestDescentM,
-            points = filter(outing.points),
+            // La traccia originale resta intatta: non rifiltrare i punti già salvati.
+            points = normalizedPoints,
         )
     }
 

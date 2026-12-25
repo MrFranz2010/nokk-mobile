@@ -210,9 +210,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 notifyJobs = prefs.notifyJobs,
                 skiAttachContext = prefs.skiAttachContext,
                 skiOutings = run {
-                    if (prefs.skiRecalcVersion < 148) {
+                    if (prefs.skiRecalcVersion < 149) {
                         skiStore.recalcAll()
-                        prefs.skiRecalcVersion = 148
+                        prefs.skiRecalcVersion = 149
                     }
                     skiStore.load()
                 },
@@ -1444,9 +1444,9 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ricarica lo storico delle uscite sci dal telefono, ricalcolando se serve. */
     fun refreshSki() {
-        if (prefs.skiRecalcVersion < 148) {
+        if (prefs.skiRecalcVersion < 149) {
             skiStore.recalcAll()
-            prefs.skiRecalcVersion = 148
+            prefs.skiRecalcVersion = 149
         }
         _state.update { it.copy(skiOutings = skiStore.load()) }
     }

@@ -1,3 +1,14 @@
+NOKK Mobile 1.49
+
+Sci: ricalcolo storico preserva la traccia e normalizza la quota:
+
+- Il ricalcolo delle uscite già salvate (anche degli anni precedenti) non tocca più i punti GPS originali: la traccia sulla mappa resta identica, mentre i numeri (discese, metri di discesa, distanza, velocità massima, tempi) vengono ricalcolati con l'algoritmo attuale.
+- Le uscite vecchie con sola quota GPS vengono normalizzate usando la quota GPS quando manca quella barometrica, così dislivello e discese tornano corretti anche per le sessioni degli anni precedenti.
+- Versione di ricalcolo portata a 149: lo storico viene rianalizzato al primo avvio e all'apertura della sezione Sci.
+- Esporta GPX: il pulsante «Esporta GPX» in ogni scheda dello storico salva un file GPX 1.1 valido e apre il selettore «Condividi con» di Android, compatibile con Slopes e gli altri importatori.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.48
 
 Sci: ricalcolo automatico dello storico e versione visibile:
