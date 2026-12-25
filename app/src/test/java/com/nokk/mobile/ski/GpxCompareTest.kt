@@ -61,4 +61,34 @@ class GpxCompareTest {
         within(stats.liftMs.toDouble(), 2340000.0, 0.05)
         within(stats.pauseMs.toDouble(), 1320000.0, 0.15)
     }
+
+    // Un'uscita salvata con i vecchi numeri (gonfiati) deve essere ricalcolata
+    // con l'algoritmo attuale quando si chiama reanalyze.
+    @Test
+    fun ricalcoloUscitaVecchia() {
+        val points = pointsFrom("gpx/slopes-2026-12-24-passo-rolle.gpx")
+        val stale = SkiOuting(
+            id = "vecchia-24-12",
+            startedAt = points.first().timeMs,
+            endedAt = points.last().timeMs,
+            distanceM = 32200.0,
+            movingMs = 6_900_000L,
+            totalMs = points.last().timeMs - points.first().timeMs,
+            maxSpeedMps = 67.3 / 3.6,
+            avgSpeedMps = 17.3 / 3.6,
+            ascentM = 4071.0,
+            descentM = 4073.0,
+            descents = 20,
+            points = points,
+        )
+        val recalced = SkiCalc.reanalyze(stale)
+        assertTrue(recalced != null)
+        val fresh = SkiCalc.analyze(points)
+        assertEquals(fresh.descents, recalced!!.descents)
+        assertEquals(fresh.descentM, recalced.descentM, 0.001)
+        assertEquals(fresh.distanceM, recalced.distanceM, 0.001)
+        assertEquals(fresh.maxSpeedMps, recalced.maxSpeedMps, 0.001)
+        assertEquals(fresh.ascentM, recalced.ascentM, 0.001)
+        assertEquals(8, recalced.descents)
+    }
 }

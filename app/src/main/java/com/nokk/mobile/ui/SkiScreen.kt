@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nokk.mobile.BuildConfig
 import com.nokk.mobile.ChatViewModel
 import com.nokk.mobile.UiState
 import com.nokk.mobile.ski.AutoStopState
@@ -281,6 +282,8 @@ fun SkiScreen(state: UiState, viewModel: ChatViewModel) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("Sci", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.weight(1f))
                     if (live.recording) {
                         Box(

@@ -1,3 +1,14 @@
+NOKK Mobile 1.48
+
+Sci: ricalcolo automatico dello storico e versione visibile:
+
+- Le uscite già salvate vengono rianalizzate con il calcolo attuale all'avvio e all'apertura della sezione Sci, e i record (distanza massima, dislivello positivo massimo, velocità massima, discesa più lunga) vengono ricalcolati dai valori nuovi. Non restano più numeri del vecchio calcolo.
+- L'app salva i punti GPS grezzi di ogni uscita, quindi una correzione futura del calcolo si può applicare anche alle uscite vecchie.
+- Nella sezione Sci compare la versione installata (v1.48), per capire subito con quale versione sta girando.
+- I numeri del 24/12 vengono riallineati ai valori v1.47 (8 discese, ~2687 m di discesa, ~14,4 km). Le differenze residue rispetto a Slopes (20 discese / 4073 m sul dato salvato) erano dovute al vecchio calcolo non rilanciato sulle uscite già in archivio; se restano differenze dopo il ricalcolo, il tracciato registrato sul telefono va confrontato con il GPX esportato.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.47
 
 Sci: dislivello e distanza dalle discese significative, pausa più precisa:
