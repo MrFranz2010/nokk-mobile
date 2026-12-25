@@ -244,6 +244,13 @@ class NokkPrefs(context: Context) {
             prefs.edit().putInt(KEY_SKI_AUTO_STOP, value).apply()
         }
 
+    /** Versione dell'ultimo ricalcolo dello storico sci. */
+    var skiRecalcVersion: Int
+        get() = prefs.getInt(KEY_SKI_RECALC_VERSION, 0)
+        set(value) {
+            prefs.edit().putInt(KEY_SKI_RECALC_VERSION, value).apply()
+        }
+
     /** Ultimo meteo letto, per le risposte offline (formato compatto). */
     var weatherCache: String
         get() = prefs.getString(KEY_WEATHER_CACHE, "").orEmpty()
@@ -301,6 +308,7 @@ class NokkPrefs(context: Context) {
         const val KEY_LOCAL_MODEL_ENABLED = "local_model_enabled"
         const val KEY_LOCAL_MODEL_URL = "local_model_url"
         const val KEY_SKI_AUTO_STOP = "ski_auto_stop_minutes"
+    const val KEY_SKI_RECALC_VERSION = "ski_recalc_version"
         const val KEY_WEATHER_CACHE = "weather_cache"
 
         /** Release del repository del progetto: l'APK è allegato alla release. */

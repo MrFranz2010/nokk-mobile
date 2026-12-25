@@ -74,7 +74,7 @@ object SkiCalc {
     /** Punti con precisione peggiore di questa soglia si scartano. */
     const val MAX_ACCURACY_M = 100f
 
-    /** Soglie per i salti impossibili: 60 km/h in salita, 120 km/h in discesa. */
+    /** Soglie per i salti impossibili: 60 km/h in salita, 144 km/h in discesa. */
     const val MAX_UPHILL_SPEED_MPS = 60.0 / 3.6
     const val MAX_DOWNHILL_SPEED_MPS = 120.0 / 3.6
 
@@ -87,8 +87,8 @@ object SkiCalc {
     /** Punti più vicini di così si scartano: sono rumore da fermo. */
     const val MIN_POINT_DISTANCE_M = 2.5
 
-    /** Oltre questa velocità (162 km/h) il salto è un errore del GPS. */
-    const val MAX_SPEED_MPS = 45.0
+    /** Velocità massima plausibile da sci: circa 140 km/h. */
+    const val MAX_SPEED_MPS = 138.0 / 3.6
 
     /** Sotto questa velocità il tempo non conta come "in movimento". */
     const val MIN_MOVING_SPEED_MPS = 0.5
@@ -653,6 +653,7 @@ object SkiCalc {
             if (prev.isImprecise() || next.isImprecise()) continue
             val dt = next.timeMs - prev.timeMs
             if (dt <= 0L || dt > MAX_MOVING_GAP_MS) continue
+            if (dt < 1000L) continue
             val d = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
             val speed = d / (dt / 1000.0)
             if (speed > MAX_DOWNHILL_SPEED_MPS) continue
@@ -675,7 +676,7 @@ object SkiCalc {
             val prev = points[index - 1]
             val next = points[index]
             val dt = next.timeMs - prev.timeMs
-            if (dt <= 0L) {
+            if (dt <= 0L || dt < 1000L) {
                 filteredSpeeds[index] = 0.0
                 continue
             }
@@ -686,7 +687,7 @@ object SkiCalc {
             val prev = points[index - 1]
             val next = points[index]
             val dt = next.timeMs - prev.timeMs
-            if (dt <= 0L) continue
+            if (dt <= 0L || dt < 1000L) continue
             val d = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
             val speed = d / (dt / 1000.0)
             if (speed > MAX_DOWNHILL_SPEED_MPS) continue
@@ -708,8 +709,8 @@ object SkiCalc {
                     cnt++
                 }
             }
-            val peakSpeed = if (cnt > 0) smoothed / cnt else speed
-            if (peakSpeed > maxSpeedMps) maxSpeedMps = peakSpeed
+            val peakSpeed = if (cnt >= 2) smoothed / cnt else 0.0
+            if (peakSpeed > maxSpeedMps && peakSpeed <= MAX_SPEED_MPS) maxSpeedMps = peakSpeed
         }
 
         val movingMs = skiMs + liftMs
@@ -820,6 +821,47 @@ object SkiCalc {
     fun currentSkiState(points: List<SkiPoint>): SkiSegmentType {
         val segs = segmentTrack(points)
         return segs.lastOrNull()?.type ?: SkiSegmentType.PAUSE
+    }
+
+    /** Dice se una traccia è una sessione valida (non fantasma). */
+    fun isValidSession(points: List<SkiPoint>): Boolean {
+        val filtered = filter(points)
+        if (filtered.size < 2) return false
+        val totalMs = filtered.last().timeMs - filtered.first().timeMs
+        if (totalMs < 10_000L) return false
+        val stats = analyze(filtered)
+        return stats.distanceM > 0.0
+    }
+
+    /** Dice se una traccia è una sessione fantasma da scartare. */
+    fun isGhostSession(points: List<SkiPoint>): Boolean = !isValidSession(points)
+
+    /** Alias per i test. */
+    fun reanalyzeOuting(outing: SkiOuting): SkiOuting? = reanalyze(outing)
+
+    /** Ricalcola un'uscita già salvata con l'algoritmo attuale; null se fantasma. */
+    fun reanalyze(outing: SkiOuting): SkiOuting? {
+        if (outing.points.size < 2) {
+            return if (outing.totalMs >= 10_000L && outing.distanceM > 0.0) outing else null
+        }
+        val stats = analyze(outing.points)
+        if (stats.distanceM <= 0.0 || stats.totalMs < 10_000L) return null
+        return outing.copy(
+            distanceM = stats.distanceM,
+            movingMs = stats.movingMs,
+            totalMs = stats.totalMs,
+            maxSpeedMps = stats.maxSpeedMps,
+            avgSpeedMps = stats.avgSpeedMps,
+            ascentM = stats.ascentM,
+            descentM = stats.descentM,
+            descents = stats.descents,
+            skiMs = stats.skiMs,
+            liftMs = stats.liftMs,
+            pauseMs = stats.pauseMs,
+            maxDescentM = stats.maxDescentM,
+            longestDescentM = stats.longestDescentM,
+            points = filter(outing.points),
+        )
     }
 
     /** Somma le uscite di un giorno in un'unica statistica. */

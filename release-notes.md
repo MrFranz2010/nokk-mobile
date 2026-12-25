@@ -1,3 +1,14 @@
+NOKK Mobile 1.44
+
+Correzione uscite fantasma e velocità:
+
+- Non vengono più salvate sessioni da pochi secondi con distanza quasi zero o con un solo punto GPS.
+- Velocità massima calcolata solo su picchi sostenuti (almeno 2-3 punti) e con intervalli GPS plausibili; i picchi isolati vengono scartati. Limite massimo circa 140 km/h.
+- Ricalcolo automatico dello storico al primo avvio: le uscite del 24/12 vengono rianalizzate e i record assurdi (162 km/h, 4071 m) vengono corretti o rimossi.
+- Record personali ignorano velocità oltre il limite plausibile.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.43
 
 Tracker sci nella notifica e nella notch:

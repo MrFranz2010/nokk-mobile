@@ -295,7 +295,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
         if (points.size >= 2) {
             val stats = SkiCalc.analyze(points)
             val accepted = SkiCalc.filter(points)
-            if (accepted.size >= 2 && stats.distanceM > 0.0) {
+            if (accepted.size >= 2 && stats.distanceM > 0.0 && stats.totalMs >= 10_000L) {
                 val outing = SkiOuting(
                     id = java.util.UUID.randomUUID().toString(),
                     startedAt = live.startedAt,
@@ -348,7 +348,7 @@ class SkiService : Service(), LocationListener, SensorEventListener {
             val live = SkiLive.state.value
             val stats = SkiCalc.analyze(live.rawPoints)
             val accepted = SkiCalc.filter(live.rawPoints)
-            if (accepted.size >= 2 && stats.distanceM > 0.0) {
+            if (accepted.size >= 2 && stats.distanceM > 0.0 && stats.totalMs >= 10_000L) {
                 store.save(
                     SkiOuting(
                         id = java.util.UUID.randomUUID().toString(),

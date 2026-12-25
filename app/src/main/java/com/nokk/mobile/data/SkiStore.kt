@@ -1,6 +1,7 @@
 package com.nokk.mobile.data
 
 import android.content.Context
+import com.nokk.mobile.ski.SkiCalc
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.SkiPoint
 import org.json.JSONArray
@@ -23,6 +24,16 @@ class SkiStore(context: Context) {
 
     fun delete(id: String) {
         write(load().filterNot { it.id == id })
+    }
+
+    /** Ricalcola le uscite già salvate con l'algoritmo attuale e scarta le fantasma. */
+    fun recalcAll(): List<SkiOuting> {
+        val current = load()
+        val recalced = current.mapNotNull { outing ->
+            SkiCalc.reanalyze(outing)
+        }
+        write(recalced.sortedByDescending { it.startedAt })
+        return recalced
     }
 
     private fun write(outings: List<SkiOuting>) {

@@ -80,7 +80,8 @@ fun computeSkiRecords(outings: List<SkiOuting>): SkiRecords {
         if (outing.ascentM > 0.0 && outing.ascentM > (ascent?.value ?: 0.0)) {
             ascent = SkiRecord(outing.ascentM, outing.id, outing.startedAt)
         }
-        if (outing.maxSpeedMps > 0.0 && outing.maxSpeedMps > (speed?.value ?: 0.0)) {
+        if (outing.maxSpeedMps > 0.0 && outing.maxSpeedMps <= SkiCalc.MAX_SPEED_MPS &&
+            outing.maxSpeedMps > (speed?.value ?: 0.0)) {
             speed = SkiRecord(outing.maxSpeedMps, outing.id, outing.startedAt)
         }
         if (outing.hasDescentTrack()) {

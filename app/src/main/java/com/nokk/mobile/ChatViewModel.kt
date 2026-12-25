@@ -209,7 +209,13 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                 eyeCheckedAt = prefs.lastEyeCheck,
                 notifyJobs = prefs.notifyJobs,
                 skiAttachContext = prefs.skiAttachContext,
-                skiOutings = skiStore.load(),
+                skiOutings = run {
+                    if (prefs.skiRecalcVersion < 144) {
+                        skiStore.recalcAll()
+                        prefs.skiRecalcVersion = 144
+                    }
+                    skiStore.load()
+                },
                 voiceAssistant = prefs.voiceAssistant,
                 headsetVoice = prefs.headsetVoice,
                 phoneVoice = prefs.phoneVoice,
