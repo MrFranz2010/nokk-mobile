@@ -1,3 +1,14 @@
+NOKK Mobile 1.45
+
+Sci: numeri più vicini a Slopes sulle uscite reali:
+
+- Distanza, dislivello, tempi e velocità massima vengono calcolati dai tratti classificati (sci, impianto, pausa), non più da ogni singolo punto GPS: meno km e dislivello fantasma durante le risalite e le soste.
+- Discese contate solo sui tratti sci con dislivello sufficiente; risalite e pause non creano discese false.
+- Altitudine lisciata prima della classificazione, per ridurre i falsi segmenti da rumore.
+- Tempi sci/impianto/pausa ricavati dalla segmentazione, più coerenti con la giornata.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.44
 
 Correzione uscite fantasma e velocità:
