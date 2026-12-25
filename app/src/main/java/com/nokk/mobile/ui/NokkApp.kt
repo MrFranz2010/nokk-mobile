@@ -2157,6 +2157,19 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
     val context = LocalContext.current
     var showChannel by remember { mutableStateOf(false) }
     var channelDraft by remember { mutableStateOf("") }
+    var showExport by remember { mutableStateOf(false) }
+    var exportText by remember { mutableStateOf("") }
+    var showImport by remember { mutableStateOf(false) }
+    var importText by remember { mutableStateOf("") }
+    val importLauncher = rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.getOrNull()?.let { importText = it; showImport = true }
+        }
+    }
 
     if (showChannel) {
         AlertDialog(
@@ -2188,6 +2201,99 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
             },
             dismissButton = {
                 TextButton(onClick = { showChannel = false }) { Text("Annulla") }
+            },
+        )
+    }
+
+    if (showExport) {
+        AlertDialog(
+            onDismissRequest = { showExport = false },
+            title = { Text("Esporta impostazioni") },
+            text = {
+                Column {
+                    Text("Copia questo testo o condividilo come file JSON.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = exportText,
+                        onValueChange = {},
+                        readOnly = true,
+                        minLines = 6,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                        clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("NOKK impostazioni", exportText))
+                        android.widget.Toast.makeText(context, "Copiato.", android.widget.Toast.LENGTH_SHORT).show()
+                    }) { Text("Copia") }
+                    TextButton(onClick = {
+                        runCatching {
+                            val dir = java.io.File(context.cacheDir, "settings")
+                            dir.mkdirs()
+                            val file = java.io.File(dir, "nokk-settings.json")
+                            file.writeText(exportText)
+                            val uri = androidx.core.content.FileProvider.getUriForFile(
+                                context,
+                                "${context.packageName}.updates",
+                                file,
+                            )
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            context.startActivity(android.content.Intent.createChooser(intent, "Condividi impostazioni"))
+                        }
+                    }) { Text("Condividi file") }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExport = false }) { Text("Chiudi") }
+            },
+        )
+    }
+
+    if (showImport) {
+        AlertDialog(
+            onDismissRequest = { showImport = false },
+            title = { Text("Importa impostazioni") },
+            text = {
+                Column {
+                    Text("Incolla il JSON esportato oppure scegli un file.", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = importText,
+                        onValueChange = { importText = it },
+                        minLines = 6,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    state.settingsError?.let { err ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(err, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                    state.settingsMessage?.let { msg ->
+                        Spacer(Modifier.height(6.dp))
+                        Text(msg, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val ok = viewModel.importSettings(importText)
+                    if (ok) {
+                        showImport = false
+                        importText = ""
+                    }
+                }) { Text("Importa") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showImport = false
+                    viewModel.clearSettingsMessage()
+                }) { Text("Annulla") }
             },
         )
     }
@@ -2624,6 +2730,36 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                 title = "Approvazioni",
                 detail = "I comandi che richiedono conferma si fermano e vanno approvati sul computer: il telefono ti avvisa.",
             )
+        }
+
+        SettingsCard {
+            Text("Esporta e importa impostazioni", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Salva le impostazioni in un file JSON o in un testo da copiare, e rimettile dopo.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    exportText = viewModel.exportSettings()
+                    showExport = true
+                }, modifier = Modifier.weight(1f)) { Text("Esporta") }
+                OutlinedButton(onClick = { showImport = true }, modifier = Modifier.weight(1f)) { Text("Importa testo") }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Importa da file") }
+            state.settingsMessage?.let { msg ->
+                Spacer(Modifier.height(6.dp))
+                Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+            }
+            state.settingsError?.let { err ->
+                Spacer(Modifier.height(6.dp))
+                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
         }
 
         OutlinedButton(

@@ -1,3 +1,12 @@
+NOKK Mobile 1.50
+
+Impostazioni esportabili e tema chiaro/scuro/automatico:
+
+- In Impostazioni c'è «Esporta e importa impostazioni»: salva le impostazioni in un file JSON o in un testo da copiare, e le rimette da quel file o testo. Errori chiari se il testo non è valido.
+- Tema chiaro, scuro o automatico (segue il sistema), salvato in locale e applicato a tutta l'app.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.49
 
 Sci: ricalcolo storico preserva la traccia e normalizza la quota:

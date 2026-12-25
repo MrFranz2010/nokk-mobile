@@ -109,6 +109,8 @@ data class UiState(
     val updateDismissed: Boolean = false,
     val updateReady: java.io.File? = null,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
+    val settingsMessage: String? = null,
+    val settingsError: String? = null,
     val provider: String = "",
     val providerModel: String = "",
     val providerBaseUrl: String = "",
@@ -497,6 +499,45 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun setTheme(theme: ThemeChoice) {
         prefs.theme = theme.id
         _state.update { it.copy(theme = theme) }
+    }
+
+    /** Testo JSON con le impostazioni attuali, da copiare o condividere. */
+    fun exportSettings(): String = prefs.exportSettings()
+
+    /** Importa impostazioni da JSON. Restituisce true se ok. */
+    fun importSettings(text: String): Boolean {
+        return try {
+            val data = prefs.importSettings(text)
+            _state.update {
+                it.copy(
+                    baseUrl = data.baseUrl,
+                    username = data.username,
+                    theme = ThemeChoice.fromId(data.theme),
+                    updateChannel = data.updateChannel,
+                    notifyJobs = data.notifyJobs,
+                    voiceAssistant = data.voiceAssistant,
+                    headsetVoice = data.headsetVoice,
+                    phoneVoice = data.phoneVoice,
+                    locationSharing = data.locationSharing,
+                    skiAlwaysInBar = data.skiAlwaysInBar,
+                    shortVoiceReply = data.shortVoiceReply,
+                    wakeWordSound = data.wakeWordSound,
+                    localModelEnabled = data.localModelEnabled,
+                    skiAutoStopMinutes = data.skiAutoStopMinutes,
+                    skiAttachContext = data.skiAttachContext,
+                    settingsMessage = "Impostazioni importate.",
+                    settingsError = null,
+                )
+            }
+            true
+        } catch (e: IllegalArgumentException) {
+            _state.update { it.copy(settingsError = e.message ?: "Testo non valido.", settingsMessage = null) }
+            false
+        }
+    }
+
+    fun clearSettingsMessage() {
+        _state.update { it.copy(settingsMessage = null, settingsError = null) }
     }
 
     fun setTab(tab: Int) {

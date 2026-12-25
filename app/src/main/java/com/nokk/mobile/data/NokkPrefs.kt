@@ -272,6 +272,54 @@ class NokkPrefs(context: Context) {
         prefs.edit().remove(KEY_COOKIE).apply()
     }
 
+    /** Esporta le impostazioni modificabili in JSON. */
+    fun exportSettings(): String = SettingsBackup.toJson(toSettingsData())
+
+    /** Applica un blocco di impostazioni importato. */
+    fun importSettings(text: String): SettingsData {
+        val data = SettingsBackup.fromJson(text)
+        applySettings(data)
+        return data
+    }
+
+    fun toSettingsData(): SettingsData = SettingsData(
+        baseUrl = baseUrl,
+        username = username,
+        theme = theme,
+        updateChannel = updateChannel,
+        notifyJobs = notifyJobs,
+        voiceAssistant = voiceAssistant,
+        headsetVoice = headsetVoice,
+        phoneVoice = phoneVoice,
+        locationSharing = locationSharing,
+        skiAlwaysInBar = skiAlwaysInBar,
+        shortVoiceReply = shortVoiceReply,
+        wakeWordSound = wakeWordSound,
+        localModelEnabled = localModelEnabled,
+        localModelUrl = localModelUrl,
+        skiAutoStopMinutes = skiAutoStopMinutes,
+        skiAttachContext = skiAttachContext,
+    )
+
+    fun applySettings(data: SettingsData) {
+        baseUrl = data.baseUrl
+        username = data.username
+        theme = data.theme
+        updateChannel = data.updateChannel
+        notifyJobs = data.notifyJobs
+        voiceAssistant = data.voiceAssistant
+        headsetVoice = data.headsetVoice
+        phoneVoice = data.phoneVoice
+        locationSharing = data.locationSharing
+        skiAlwaysInBar = data.skiAlwaysInBar
+        shortVoiceReply = data.shortVoiceReply
+        wakeWordSound = data.wakeWordSound
+        localModelEnabled = data.localModelEnabled
+        localModelUrl = data.localModelUrl
+        skiAutoStopMinutes = data.skiAutoStopMinutes
+        skiAttachContext = data.skiAttachContext
+    }
+
     private companion object {
         const val KEY_BASE_URL = "base_url"
         const val KEY_USERNAME = "username"

@@ -26,6 +26,18 @@ enum class ThemeChoice(
     val detail: String,
     val preview: Long,
 ) {
+    LIGHT(
+        id = "light",
+        label = "Chiaro",
+        detail = "Tema chiaro, con superfici luminose.",
+        preview = 0xFFF7F1E6,
+    ),
+    DARK(
+        id = "dark",
+        label = "Scuro",
+        detail = "Tema scuro, con superfici scure.",
+        preview = 0xFF9A8CFF,
+    ),
     SYSTEM(
         id = "system",
         label = "Segui sfondo",
@@ -66,7 +78,8 @@ enum class ThemeChoice(
 
     /** Vero se il tema usa superfici chiare (icone di sistema scure). */
     fun isLight(systemDark: Boolean): Boolean = when (this) {
-        SAND -> true
+        SAND, LIGHT -> true
+        DARK -> false
         SYSTEM -> !systemDark
         else -> false
     }
@@ -239,7 +252,8 @@ private val SandPalette = Palette(
 )
 
 private fun schemeFor(choice: ThemeChoice, systemDark: Boolean): ColorScheme = when (choice) {
-    ThemeChoice.SAND -> SandPalette.toScheme()
+    ThemeChoice.SAND, ThemeChoice.LIGHT -> SandPalette.toScheme()
+    ThemeChoice.DARK -> NokkPalette.toScheme()
     ThemeChoice.AMETHYST -> AmethystPalette.toScheme()
     ThemeChoice.OCEAN -> OceanPalette.toScheme()
     ThemeChoice.FOREST -> ForestPalette.toScheme()
