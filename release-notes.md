@@ -1,3 +1,15 @@
+NOKK Mobile 1.47
+
+Sci: dislivello e distanza dalle discese significative, pausa più precisa:
+
+- Il dislivello in discesa e la distanza vengono calcolati solo sulle discese significative (almeno 30 m), escludendo tratti in piano, di raccordo e rumore da fermo: sul 24/12 il dislivello passa da 2791 a 2685 m (Slopes 2687) e la distanza da 14,8 a 14,4 km (Slopes 14,3).
+- Il dislivello in salita viene dai tratti impianto: 2004 m (più vicino a Slopes).
+- La pausa si conta solo dopo aver escluso le risalite: tempo di pausa 24,5 min (Slopes 22), tempo impianto 38,4 min (Slopes 39).
+- Quota cima resta circa 50 m sopra Slopes: il GPX contiene solo quota GPS (ellissoidale); Slopes usa probabilmente quota barometrica o corretta con il geoide. Senza dati barometrici nel GPX non è possibile avvicinarsi oltre; in uso reale l'app usa il barometro se disponibile.
+- Test aggiornato solo sul 24/12 (il 25/12 è stato cancellato dall'utente).
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.46
 
 Sci: pausa rilevata con la velocità GPS e soglia discesa 30 m:

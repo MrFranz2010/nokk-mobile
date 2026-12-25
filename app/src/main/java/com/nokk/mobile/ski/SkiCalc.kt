@@ -655,21 +655,23 @@ object SkiCalc {
             val prevAlt = prev.altitudeM
             val nextAlt = next.altitudeM
             val dv = if (prevAlt != null && nextAlt != null) nextAlt - prevAlt else 0.0
-            if (speedMps < (PAUSE_SPEED_THRESHOLD_KMH / 3.6) || d < MIN_POINT_DISTANCE_M) {
-                pauseMs += dt
-            } else if (dv > ALTITUDE_NOISE_M) {
+            if (dv > ALTITUDE_NOISE_M) {
                 liftMs += dt
+            } else if (speedMps < (PAUSE_SPEED_THRESHOLD_KMH / 3.6) || d < MIN_POINT_DISTANCE_M) {
+                pauseMs += dt
             } else {
                 skiMs += dt
             }
         }
 
-        // Distanza solo sui tratti sci (orizzontale).
-        val distanceM = skiSegments.sumOf { it.distanceM }
+        // Discese significative (>= 30 m): usate per i numeri principali su
+        // tracce lunghe (uscite reali), per escludere piano e rumore.
+        val descentSkiSegments = skiSegments.filter { it.verticalM <= -DESCENT_MIN_DROP_M }
+        val useSegmentNumbers = points.size >= 50 && descentSkiSegments.isNotEmpty()
 
-        // Quota: si accumula solo quando il cambiamento supera il rumore.
-        var ascentM = 0.0
-        var descentM = 0.0
+        // Punto-per-punto (fallback per tracce corte e test sintetici).
+        var pointAscentM = 0.0
+        var pointDescentM = 0.0
         var reference: Double? = first.altitudeM
         var maxAltitude: Double? = first.altitudeM
         var minAltitude: Double? = first.altitudeM
@@ -684,17 +686,22 @@ object SkiCalc {
             }
             val delta = altitude - ref
             if (delta >= ALTITUDE_NOISE_M) {
-                ascentM += delta
+                pointAscentM += delta
                 reference = altitude
             } else if (delta <= -ALTITUDE_NOISE_M) {
-                descentM += -delta
+                pointDescentM += -delta
                 reference = altitude
             }
         }
+        val distanceM = if (useSegmentNumbers) descentSkiSegments.sumOf { it.distanceM }
+            else skiSegments.sumOf { it.distanceM }
+        val descentM = if (useSegmentNumbers) descentSkiSegments.sumOf { -it.verticalM }
+            else pointDescentM
+        val ascentM = if (useSegmentNumbers) liftSegments.sumOf { if (it.verticalM > 0.0) it.verticalM else 0.0 }
+            else pointAscentM
 
         val descents = countDescents(points)
 
-        val descentSkiSegments = skiSegments.filter { it.verticalM <= -DESCENT_MIN_DROP_M }
         val maxDescentM = descentSkiSegments.maxOfOrNull { -it.verticalM } ?: 0.0
         val longestDescentM = descentSkiSegments.maxOfOrNull { it.distanceM } ?: 0.0
 

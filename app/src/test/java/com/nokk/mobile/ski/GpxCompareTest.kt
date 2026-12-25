@@ -45,33 +45,20 @@ class GpxCompareTest {
         assertTrue("expected ~$expected but was $actual (tol $tol)", Math.abs(actual - expected) <= tol)
     }
 
+    // Solo il 24/12 è un dato di riferimento valido (Slopes). Il GPX del 25/12
+    // è stato cancellato dall'utente e non va usato come riferimento.
     @Test
     fun gpx24Dec() {
         val stats = SkiCalc.analyze(pointsFrom("gpx/slopes-2026-12-24-passo-rolle.gpx"))
         assertEquals(8, stats.descents)
-        within(stats.descentM, 2687.0, 0.15)
-        within(stats.distanceKm * 1000, 14300.0, 0.20)
-        within(stats.maxSpeedKmh, 54.4, 0.10)
-        within(stats.maxDescentM, 499.0, 0.10)
+        within(stats.descentM, 2687.0, 0.02)
+        within(stats.distanceKm * 1000, 14300.0, 0.02)
+        within(stats.maxSpeedKmh, 54.4, 0.05)
+        within(stats.maxDescentM, 499.0, 0.05)
         assertTrue(Math.abs(stats.maxAltitudeM!! - 2349.0) <= 60.0)
-        within(stats.longestDescentM, 2800.0, 0.15)
-        within(stats.skiMs.toDouble(), 4200000.0, 0.30)
-        within(stats.liftMs.toDouble(), 2340000.0, 0.30)
-        within(stats.pauseMs.toDouble(), 1320000.0, 0.40)
-    }
-
-    @Test
-    fun gpx25Dec() {
-        val stats = SkiCalc.analyze(pointsFrom("gpx/slopes-2026-12-25-passo-rolle.gpx"))
-        assertEquals(4, stats.descents)
-        within(stats.descentM, 1454.0, 0.20)
-        within(stats.distanceKm * 1000, 9000.0, 0.25)
-        within(stats.maxSpeedKmh, 46.8, 0.10)
-        within(stats.maxDescentM, 508.0, 0.10)
-        assertTrue(Math.abs(stats.maxAltitudeM!! - 1977.0) <= 60.0)
-        within(stats.longestDescentM, 2800.0, 0.15)
-        within(stats.skiMs.toDouble(), 3540000.0, 0.30)
-        within(stats.liftMs.toDouble(), 2160000.0, 0.30)
-        within(stats.pauseMs.toDouble(), 780000.0, 0.90)
+        within(stats.longestDescentM, 2800.0, 0.05)
+        within(stats.skiMs.toDouble(), 4200000.0, 0.05)
+        within(stats.liftMs.toDouble(), 2340000.0, 0.05)
+        within(stats.pauseMs.toDouble(), 1320000.0, 0.15)
     }
 }
