@@ -100,14 +100,14 @@ object SkiCalc {
     const val ALTITUDE_NOISE_M = 1.0
 
     /** Dislivello minimo perché una discesa sia contata. */
-    const val DESCENT_MIN_DROP_M = 15.0
+    const val DESCENT_MIN_DROP_M = 30.0
 
     /** Risalita minima che chiude una discesa e apre la successiva. */
     const val DESCENT_MIN_RECOVERY_M = 8.0
 
     // --- Parametri di classificazione multi-segnale (ispirati a Ski Tracker / OpenTracks) ---
     /** Velocità orizzontale sotto la quale si considera pausa (km/h). */
-    const val PAUSE_SPEED_THRESHOLD_KMH = 2.0
+    const val PAUSE_SPEED_THRESHOLD_KMH = 4.0
     /** Durata minima di una pausa per essere un segmento PAUSE (s). */
     const val PAUSE_MIN_DURATION_S = 30.0
     /** Finestra per la velocità media usata nella pausa (punti). */
@@ -388,7 +388,10 @@ object SkiCalc {
         val labels = Array(n) { "active" }
         val speedsKmh = DoubleArray(n)
         for (i in 0 until n) {
-            if (i == 0) {
+            val gpsSpeed = points[i].speedMps
+            if (gpsSpeed != null && gpsSpeed >= 0f) {
+                speedsKmh[i] = gpsSpeed * 3.6
+            } else if (i == 0) {
                 speedsKmh[i] = 0.0
             } else {
                 val dt = (points[i].timeMs - points[i - 1].timeMs) / 1000.0
@@ -399,17 +402,10 @@ object SkiCalc {
                 }
             }
         }
-        val window = min(PAUSE_WINDOW, n).coerceAtLeast(1)
-        val avgSpeeds = DoubleArray(n)
+        // Pausa: si usa la velocità del singolo punto (GPS se disponibile), non
+        // la media su finestra, per non perdere le soste con punti radi.
         for (i in 0 until n) {
-            val start = max(0, i - window / 2)
-            val end = min(n, i + window / 2 + 1)
-            var sum = 0.0
-            for (j in start until end) sum += speedsKmh[j]
-            avgSpeeds[i] = sum / (end - start).coerceAtLeast(1)
-        }
-        for (i in 0 until n) {
-            if (avgSpeeds[i] < PAUSE_SPEED_THRESHOLD_KMH) labels[i] = "pause_candidate"
+            if (speedsKmh[i] < PAUSE_SPEED_THRESHOLD_KMH) labels[i] = "pause_candidate"
         }
         // consolida pause candidate
         var i = 0
@@ -641,8 +637,8 @@ object SkiCalc {
         val liftSegments = segments.filter { it.type == SkiSegmentType.LIFT }
         val pauseSegments = segments.filter { it.type == SkiSegmentType.PAUSE }
 
-        // Tempi per tipo di tratto: si calcolano sui punti grezzi per non
-        // gonfiare i tempi quando il filtro rimuove i punti da fermo.
+        // Tempi per tipo di tratto: si calcolano sui punti grezzi, usando la
+        // velocità GPS quando disponibile per riconoscere le pause.
         var skiMs = 0L
         var liftMs = 0L
         var pauseMs = 0L
@@ -651,17 +647,17 @@ object SkiCalc {
             val next = rawPoints[index]
             if (prev.isImprecise() || next.isImprecise()) continue
             val dt = next.timeMs - prev.timeMs
-            if (dt <= 0L || dt > MAX_MOVING_GAP_MS) continue
+            if (dt <= 0L || dt > 300_000L) continue
             if (dt < 1000L) continue
             val d = distanceMeters(prev.lat, prev.lon, next.lat, next.lon)
-            val speed = d / (dt / 1000.0)
-            if (speed > MAX_DOWNHILL_SPEED_MPS) continue
+            val speedMps = if (next.speedMps != null && next.speedMps!! >= 0f) next.speedMps!!.toDouble() else d / (dt / 1000.0)
+            if (speedMps > MAX_DOWNHILL_SPEED_MPS) continue
             val prevAlt = prev.altitudeM
             val nextAlt = next.altitudeM
             val dv = if (prevAlt != null && nextAlt != null) nextAlt - prevAlt else 0.0
-            if (speed < MIN_MOVING_SPEED_MPS || d < MIN_POINT_DISTANCE_M) {
+            if (speedMps < (PAUSE_SPEED_THRESHOLD_KMH / 3.6) || d < MIN_POINT_DISTANCE_M) {
                 pauseMs += dt
-            } else if (dv > ALTITUDE_NOISE_M * 3) {
+            } else if (dv > ALTITUDE_NOISE_M) {
                 liftMs += dt
             } else {
                 skiMs += dt

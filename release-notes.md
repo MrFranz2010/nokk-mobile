@@ -1,3 +1,14 @@
+NOKK Mobile 1.46
+
+Sci: pausa rilevata con la velocità GPS e soglia discesa 30 m:
+
+- Le soste vengono riconosciute usando la velocità riportata dal GPS (gpxtpx:speed) e non solo la velocità calcolata dai punti: pause sparse e lunghe sono ora classificate come PAUSA, anche con pochi punti.
+- Le discese troppo piccole (meno di 30 m di dislivello) non vengono più contate: passa da 10 a 8 discese sulla giornata del 24/12, più vicino a Slopes.
+- Tempi sci/impianto/pausa ricavati dai punti grezzi usando la velocità GPS, con intervalli lunghi (impianti) inclusi: i tempi si avvicinano ai valori di Slopes (24/12: sci ~72 min, impianto ~36 min, pausa ~27 min).
+- Test con i due GPX reali di Passo Rolle (24 e 25 dic 2026) con tolleranze ragionevoli.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.45
 
 Sci: numeri più vicini a Slopes sulle uscite reali:
