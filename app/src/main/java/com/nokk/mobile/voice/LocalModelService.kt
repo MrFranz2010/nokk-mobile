@@ -24,6 +24,7 @@ class LocalModelService : Service() {
         const val EXTRA_QUESTION = "q"
         const val EXTRA_INTENT = "intent"
         const val EXTRA_TEXT = "text"
+        const val EXTRA_RAW = "raw"
     }
 
     private lateinit var thread: HandlerThread
@@ -52,8 +53,9 @@ class LocalModelService : Service() {
                 }
                 MSG_GENERATE -> {
                     val question = message.data?.getString(EXTRA_QUESTION).orEmpty()
+                    val raw = message.data?.getBoolean(EXTRA_RAW, false) ?: false
                     val replyTo = message.replyTo
-                    val text = generate(question)
+                    val text = generate(question, raw)
                     val result = Message.obtain(null, MSG_TEXT).apply {
                         data = Bundle().apply {
                             putString(EXTRA_TEXT, text)
@@ -87,7 +89,7 @@ class LocalModelService : Service() {
         return engine?.classify(question)
     }
 
-    private fun generate(question: String): String? {
+    private fun generate(question: String, raw: Boolean = false): String? {
         if (engine == null) {
             val file = modelFile()
             val created = MediaPipeLocalModelEngine(this, file)
@@ -96,7 +98,7 @@ class LocalModelService : Service() {
                 null
             }
         }
-        return engine?.generate(question)
+        return if (raw) engine?.generateRaw(question) else engine?.generate(question)
     }
 
     override fun onBind(intent: Intent?): IBinder {

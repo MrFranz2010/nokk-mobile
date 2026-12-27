@@ -1,3 +1,15 @@
+NOKK Mobile 1.53
+
+Modello locale che risponde davvero:
+
+- Il modello locale ora non butta più la risposta: se produce testo, la chat la mostra (prima veniva scartata dal controllo "non ha capito").
+- Messaggi più chiari: distingue modello disattivato, non scaricato, non caricabile, e "non ha capito".
+- Nuovo pulsante "Prova modello (risposta grezza)" in Impostazioni per vedere cosa produce il modello.
+- Il modello scrive i log grezzi (condivisibili dal log errori) per tracciare il percorso.
+- Chat libera in italiano resta dopo le regole per ora, sci e meteo; i numeri li calcola il codice.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.52
 
 Modello locale che chiacchiera:

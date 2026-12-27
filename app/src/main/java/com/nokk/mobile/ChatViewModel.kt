@@ -1601,6 +1601,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Prova il modello locale e mostra la risposta grezza in un messaggio impostazioni. */
+    fun testLocalModel() {
+        viewModelScope.launch {
+            val raw = withContext(Dispatchers.Default) { localModelManager.generateRaw("ciao") }
+            _state.update {
+                it.copy(
+                    settingsMessage = if (raw.isNullOrBlank()) {
+                        "Test modello: nessuna risposta (modello non disponibile o errore)."
+                    } else {
+                        "Test modello (grezzo): $raw"
+                    },
+                    settingsError = null,
+                )
+            }
+        }
+    }
+
     /** Minuti di sosta prima del fermo automatico dell'uscita sci (0 = mai). */
     fun setSkiAutoStopMinutes(minutes: Int) {
         prefs.skiAutoStopMinutes = minutes
@@ -1656,13 +1673,15 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             // Poi: chat libera per chiacchiere e domande semplici.
             val chat = withContext(Dispatchers.Default) { localModelManager.generate(question) }
             if (!chat.isNullOrBlank()) {
-                return OfflineVoiceAnswer.OFFLINE_LABEL + chat.trim()
+                return chat.trim()
             }
         }
         return if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
             OfflineVoiceAnswer.NOT_REACHABLE
-        } else {
+        } else if (prefs.localModelEnabled) {
             com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
+        } else {
+            "Modello locale disattivato in Impostazioni."
         }
     }
 

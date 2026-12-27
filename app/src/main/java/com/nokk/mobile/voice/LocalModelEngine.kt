@@ -13,6 +13,8 @@ interface LocalModelEngine {
     fun classify(question: String): LocalIntent?
     /** Chat libera in italiano, per le chiacchiere e le domande semplici. */
     fun generate(question: String): String? = null
+    /** Risposta grezza del modello, senza pulizia: serve per capire cosa produce. */
+    fun generateRaw(question: String): String? = generate(question)
     fun close()
 }
 
@@ -135,6 +137,8 @@ class MediaPipeLocalModelEngine(
         return runCatching {
             val prompt = buildClassificationPrompt(question)
             val response = engine.generateResponse(prompt)
+            android.util.Log.d("NOKK_LLM", "raw classify response: " + response)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "raw classify response: " + response)
             parseIntentLabel(response)
         }.getOrNull()
     }
@@ -144,8 +148,24 @@ class MediaPipeLocalModelEngine(
         return runCatching {
             val prompt = buildChatPrompt(question)
             val response = engine.generateResponse(prompt)
-            cleanChatResponse(response)
+            android.util.Log.d("NOKK_LLM", "raw generate response: " + response)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "raw generate response: " + response)
+            val cleaned = cleanChatResponse(response)
+            android.util.Log.d("NOKK_LLM", "cleaned generate response: " + cleaned)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "cleaned generate response: " + cleaned)
+            if (cleaned.isNotBlank()) cleaned else response.trim()
         }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    override fun generateRaw(question: String): String? {
+        val engine = llm ?: return null
+        return runCatching {
+            val prompt = buildChatPrompt(question)
+            val response = engine.generateResponse(prompt)
+            android.util.Log.d("NOKK_LLM", "raw generate response: " + response)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "raw generate response: " + response)
+            response
+        }.getOrNull()
     }
 
     private fun cleanChatResponse(text: String): String {

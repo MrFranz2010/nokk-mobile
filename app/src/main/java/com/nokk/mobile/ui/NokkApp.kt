@@ -2551,6 +2551,8 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                         Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = viewModel::testLocalModel) { Text("Prova modello (risposta grezza)") }
             }
         }
 

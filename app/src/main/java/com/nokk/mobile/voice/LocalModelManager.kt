@@ -85,6 +85,48 @@ class LocalModelManager(private val context: Context) {
     fun unload() {
     }
 
+    fun generateRaw(question: String): String? {
+        // Stessa logica di generate, ma senza pulizia: utile per il debug.
+        if (!isDownloaded()) return null
+        if (!_modelFile.canRead()) return null
+        if (!ensureBound()) return null
+        val messenger = serviceMessenger ?: return null
+        val latch = CountDownLatch(1)
+        pendingLatch = latch
+        var result: String? = null
+        var failed = false
+        val replyHandler = Handler(Looper.getMainLooper()) { msg ->
+            if (msg.what == LocalModelService.MSG_TEXT) {
+                result = msg.data?.getString(LocalModelService.EXTRA_TEXT)
+            } else {
+                failed = true
+            }
+            latch.countDown()
+            true
+        }
+        val replyMessenger = Messenger(replyHandler)
+        val request = Message.obtain(null, LocalModelService.MSG_GENERATE).apply {
+            data = Bundle().apply {
+                putString(LocalModelService.EXTRA_QUESTION, question)
+                putBoolean(LocalModelService.EXTRA_RAW, true)
+            }
+            replyTo = replyMessenger
+        }
+        return try {
+            messenger.send(request)
+            val timeoutSec = if (hasLoaded) 30L else 60L
+            val ok = latch.await(timeoutSec, TimeUnit.SECONDS)
+            pendingLatch = null
+            if (!ok || failed) null else {
+                hasLoaded = true
+                result
+            }
+        } catch (t: Throwable) {
+            pendingLatch = null
+            null
+        }
+    }
+
     fun generate(question: String): String? {
         if (!isDownloaded()) {
             ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")
