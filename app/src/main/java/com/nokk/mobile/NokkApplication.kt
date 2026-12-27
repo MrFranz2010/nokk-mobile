@@ -9,6 +9,7 @@ import com.nokk.mobile.data.NokkClient
 import com.nokk.mobile.data.NokkPrefs
 import com.nokk.mobile.data.SkiStore
 import com.nokk.mobile.notify.scheduleJobWatch
+import com.nokk.mobile.notify.scheduleUpdateCheck
 
 class NokkApplication : Application(), Configuration.Provider {
     lateinit var prefs: NokkPrefs
@@ -46,5 +47,7 @@ class NokkApplication : Application(), Configuration.Provider {
         // scheduleJobWatch non deve poter chiudere l'app all'avvio.
         runCatching { scheduleJobWatch(this) }
             .onFailure { ErrorLog.log(this, "JobWatch", it, "scheduleJobWatch fallito all'avvio") }
+        runCatching { scheduleUpdateCheck(this) }
+            .onFailure { ErrorLog.log(this, "UpdateCheck", it, "scheduleUpdateCheck fallito all'avvio") }
     }
 }

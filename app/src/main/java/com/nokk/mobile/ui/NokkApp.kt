@@ -2695,6 +2695,14 @@ private fun SettingsScreen(state: UiState, viewModel: ChatViewModel) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            state.updateMessage?.let { message ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
             Spacer(Modifier.height(6.dp))
             OutlinedButton(
                 onClick = {

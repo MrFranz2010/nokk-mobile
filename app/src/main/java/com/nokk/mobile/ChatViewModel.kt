@@ -108,6 +108,7 @@ data class UiState(
     val updateError: String? = null,
     val updateDismissed: Boolean = false,
     val updateReady: java.io.File? = null,
+    val updateMessage: String? = null,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val settingsMessage: String? = null,
     val settingsError: String? = null,
@@ -419,18 +420,24 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.updateProgress != null) return
         val now = System.currentTimeMillis()
         if (!manual && !shouldCheckUpdates(prefs.lastUpdateCheck, now, AUTO_CHECK_INTERVAL_MILLIS)) return
-        _state.update { it.copy(updateChecking = true, updateError = null) }
+        _state.update { it.copy(updateChecking = true, updateError = null, updateMessage = null) }
         viewModelScope.launch {
             try {
                 val release = updater.latest(prefs.updateChannel)
                 prefs.lastUpdateCheck = System.currentTimeMillis()
                 val newer = release?.takeIf { isNewerVersion(it.versionName, BuildConfig.VERSION_NAME) }
+                val message = if (newer != null) {
+                    "Nuova versione ${newer.versionName} disponibile."
+                } else {
+                    "Sei già aggiornato (v${BuildConfig.VERSION_NAME})."
+                }
                 _state.update {
                     it.copy(
                         updateChecking = false,
                         update = newer,
                         updateDismissed = newer == null || newer.versionName == prefs.skippedUpdate,
                         updateError = null,
+                        updateMessage = if (manual) message else it.updateMessage,
                     )
                 }
             } catch (error: Exception) {
@@ -438,6 +445,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     it.copy(
                         updateChecking = false,
                         updateError = error.message ?: "Aggiornamenti non disponibili.",
+                        updateMessage = null,
                     )
                 }
             }
@@ -538,6 +546,10 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearSettingsMessage() {
         _state.update { it.copy(settingsMessage = null, settingsError = null) }
+    }
+
+    fun clearUpdateMessage() {
+        _state.update { it.copy(updateMessage = null) }
     }
 
     fun setTab(tab: Int) {
