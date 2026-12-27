@@ -3,6 +3,7 @@ package com.nokk.mobile.voice
 import com.nokk.mobile.ski.SkiOuting
 import com.nokk.mobile.ski.SkiWeather
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -64,6 +65,21 @@ class LocalModelIntentTest {
         // forme con parole chiave presenti
         assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("che ora xe?"))
         assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("meteo de oggi"))
+    }
+
+    @Test
+    fun compitiNonDiventanoSci() {
+        assertEquals(null, OfflineVoiceAnswer.ruleIntent("riassumi i compiti di oggi"))
+        assertFalse(OfflineVoiceAnswer.isOfflineAnswerable("riassumi i compiti di oggi"))
+        assertTrue(OfflineVoiceAnswer.isPlannerQuestion("riassumi i compiti di oggi"))
+        assertTrue(OfflineVoiceAnswer.isPlannerQuestion("cosa devo fare oggi"))
+        assertTrue(OfflineVoiceAnswer.isPlannerQuestion("to-do"))
+    }
+
+    @Test
+    fun sciRestaSci() {
+        assertEquals(LocalIntent.SKI, OfflineVoiceAnswer.ruleIntent("quanti km ho fatto oggi?"))
+        assertEquals(LocalIntent.SKI, OfflineVoiceAnswer.ruleIntent("dislivello dell'ultima uscita"))
     }
 
     @Test

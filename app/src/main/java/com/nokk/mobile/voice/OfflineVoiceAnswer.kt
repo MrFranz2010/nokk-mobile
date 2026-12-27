@@ -56,9 +56,14 @@ object OfflineVoiceAnswer {
 
     private val skiKeywords = listOf(
         "km", "chilometri", "distanza", "velocità", "velocita", "dislivello",
-        "salita", "discesa", "quota", "altitudine", "metri", "uscita", "oggi",
+        "salita", "discesa", "quota", "altitudine", "metri", "uscita",
         "ultima", "discese", "durata", "statistiche", "dati", "velocità massima",
         "velocita massima", "media", "massima", "minima", "percorso", "sci",
+    )
+
+    val plannerKeywords = listOf(
+        "compiti", "compito", "task", "to-do", "to do", "todo", "cosa devo fare",
+        "riassumi la giornata", "riassumi giornata", "riassumi i compiti",
     )
 
     private fun isDateQuestion(q: String): Boolean =
@@ -78,6 +83,7 @@ object OfflineVoiceAnswer {
         val q = normalize(question)
         if (q.isBlank()) return null
         if (nonAnswerable.any { q.contains(it) }) return null
+        if (plannerKeywords.any { q.contains(it) }) return null
         return when {
             timeKeywords.any { q.contains(it) } || isDateQuestion(q) -> LocalIntent.TIME
             weatherKeywords.any { q.contains(it) } -> LocalIntent.WEATHER
@@ -86,11 +92,18 @@ object OfflineVoiceAnswer {
         }
     }
 
+    /** Vero se la domanda riguarda i compiti o il piano. */
+    fun isPlannerQuestion(question: String): Boolean {
+        val q = normalize(question)
+        return plannerKeywords.any { q.contains(it) }
+    }
+
     /** Vero se la domanda si può rispondere con i dati del telefono. */
     fun isOfflineAnswerable(question: String): Boolean {
         val q = normalize(question)
         if (q.isBlank()) return false
         if (nonAnswerable.any { q.contains(it) }) return false
+        if (plannerKeywords.any { q.contains(it) }) return false
         return timeKeywords.any { q.contains(it) } ||
             isDateQuestion(q) ||
             weatherKeywords.any { q.contains(it) } ||

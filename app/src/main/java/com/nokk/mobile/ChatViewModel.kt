@@ -1651,6 +1651,16 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             batteryPercent = batteryPercent,
             locationText = locationText,
         )
+        // Prima: compiti e piano, non sci.
+        if (com.nokk.mobile.voice.OfflineVoiceAnswer.isPlannerQuestion(question)) {
+            val cached = decodePlanner(prefs.plannerCache)
+            val tasks = cached.tasks.filter { !it.completed }
+            return if (tasks.isEmpty()) {
+                "Oggi non ci sono compiti."
+            } else {
+                "Compiti di oggi: " + tasks.joinToString(", ") { it.title } + "."
+            }
+        }
         // Primo tentativo: regole.
         val rules = OfflineVoiceAnswer.answer(question, context)
         if (rules != null) return rules

@@ -1,3 +1,14 @@
+NOKK Mobile 1.54
+
+Compiti non diventano più sci:
+
+- «Riassumi i compiti di oggi», «cosa devo fare», «to-do», «task» e «riassumi la giornata» vanno al piano/compiti, non ai dati sci.
+- I dati sci si attivano solo con parole su sci, uscita, distanza, dislivello, velocità.
+- Se non ci sono compiti salvati, NOKK risponde «Oggi non ci sono compiti.» senza tirare in mezzo lo sci.
+- Test unitari aggiunti sul riconoscimento dell'intento.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.53
 
 Modello locale che risponde davvero:
