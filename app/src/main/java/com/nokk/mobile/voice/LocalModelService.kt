@@ -54,7 +54,7 @@ class LocalModelService : Service() {
 
     private fun modelFile(): File {
         val dir = File(filesDir, "local_model")
-        return File(dir, "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task")
+        return File(dir, com.nokk.mobile.voice.LocalModelManager.MODEL_NAME)
     }
 
     private fun classify(question: String): LocalIntent? {

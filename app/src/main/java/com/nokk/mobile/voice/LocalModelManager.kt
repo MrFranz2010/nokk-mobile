@@ -47,7 +47,33 @@ class LocalModelManager(private val context: Context) {
         }
     }
 
-    fun isDownloaded(): Boolean = _modelFile.exists() && _modelFile.length() > 0L
+    fun isDownloaded(): Boolean = _modelFile.exists() && _modelFile.length() == EXPECTED_SIZE_BYTES
+
+    /** Verifica che il file scaricato abbia nome, dimensione e hash attesi. */
+    fun verify(): Boolean = verifyFile()
+    fun verifyFile(): Boolean {
+        if (!_modelFile.exists()) return false
+        if (_modelFile.length() != EXPECTED_SIZE_BYTES) return false
+        return runCatching {
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            _modelFile.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                var read = 0
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            val hash = digest.digest().joinToString("") { "%02x".format(it) }
+            hash.equals(EXPECTED_SHA256, ignoreCase = true)
+        }.getOrDefault(false)
+    }
+    fun isFileValid(): Boolean = verifyFile()
+    fun checkFile(): Boolean = verifyFile()
+
+    val expectedSizeBytes: Long get() = EXPECTED_SIZE_BYTES
+    val expectedSha256: String get() = EXPECTED_SHA256
 
     fun delete() {
         unload()
@@ -227,6 +253,9 @@ class LocalModelManager(private val context: Context) {
         const val MODEL_NAME = "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task"
         const val DEFAULT_URL =
             "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task?download=true"
+        // Valori attesi per il controllo del file scaricato (nome, dimensione, hash).
+        const val EXPECTED_SIZE_BYTES = 546660344L
+        const val EXPECTED_SHA256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
 
         /** Messaggio da mostrare quando il server non è raggiungibile. */
         fun notReadyMessage(modelDownloaded: Boolean): String =

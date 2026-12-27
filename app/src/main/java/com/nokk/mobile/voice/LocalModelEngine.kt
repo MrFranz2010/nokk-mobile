@@ -19,6 +19,70 @@ typealias LocalLlmEngine = LocalModelEngine
 typealias OfflineModelEngine = LocalModelEngine
 
 /**
+ * Normalizza la frase per il modello locale: minuscolo, senza punteggiatura inutile,
+ * spazi singoli. Serve sia al prompt sia ai tentativi multipli di classificazione.
+ */
+fun normalizeQuestion(question: String): String =
+    question.lowercase()
+        .replace(Regex("[^a-zàèéìòù0-9\\s]"), " ")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+
+/**
+ * Costruisce il prompt nel formato chat (ChatML) atteso da Qwen2.5-Instruct.
+ * Senza il template il modello base/instruct non segue le istruzioni.
+ */
+fun buildClassificationPrompt(question: String): String {
+    val q = normalizeQuestion(question)
+    return buildString {
+        append("<|im_start|>system\n")
+        append("Sei un classificatore di intenzioni. Rispondi con UNA SOLA etichetta tra: TIME, SKI, WEATHER, UNKNOWN.\n")
+        append("TIME = domande su ora o data (che ora è, che giorno è).\n")
+        append("SKI = domande su dati sci (chilometri, velocità, dislivello, quota, uscite, oggi).\n")
+        append("WEATHER = domande su meteo, temperatura, vento, neve, cielo.\n")
+        append("UNKNOWN = tutto il resto (comandi, calendario, memoria, ricerca, saluti).\n")
+        append("Rispondi solo con l'etichetta, senza altro testo e senza punteggiatura.\n")
+        append("Esempi:\n")
+        append("\"che ora è\" -> TIME\n")
+        append("\"che ore sono adesso\" -> TIME\n")
+        append("\"quanti chilometri ho fatto oggi\" -> SKI\n")
+        append("\"velocità massima in discesa\" -> SKI\n")
+        append("\"dislivello di oggi\" -> SKI\n")
+        append("\"com'è il meteo\" -> WEATHER\n")
+        append("\"che temperatura fa\" -> WEATHER\n")
+        append("\"nevica oggi\" -> WEATHER\n")
+        append("\"apri il calendario\" -> UNKNOWN\n")
+        append("\"cancella il messaggio\" -> UNKNOWN\n")
+        append("\"ciao come stai\" -> UNKNOWN\n")
+        append("<|im_end|>\n")
+        append("<|im_start|>user\n")
+        append(q)
+        append("\n<|im_end|>\n")
+        append("<|im_start|>assistant\n")
+    }
+}
+
+/** Estrae l'intenzione dalla risposta del modello, in modo robusto. */
+fun parseIntentLabel(text: String): LocalIntent {
+    val upper = text.uppercase()
+    val match = Regex("\\b(TIME|SKI|WEATHER|UNKNOWN)\\b").find(upper)
+    return when (match?.groupValues?.get(1)) {
+        "TIME" -> LocalIntent.TIME
+        "SKI" -> LocalIntent.SKI
+        "WEATHER" -> LocalIntent.WEATHER
+        "UNKNOWN" -> LocalIntent.UNKNOWN
+        else -> {
+            when {
+                upper.contains("TIME") -> LocalIntent.TIME
+                upper.contains("WEATHER") -> LocalIntent.WEATHER
+                upper.contains("SKI") -> LocalIntent.SKI
+                else -> LocalIntent.UNKNOWN
+            }
+        }
+    }
+}
+
+/**
  * Implementazione con MediaPipe LLM Inference. Se il modello non si carica
  * (dispositivo non supportato, file mancante), resta non disponibile e non
  * fa crashare l'app.
@@ -35,7 +99,7 @@ class MediaPipeLocalModelEngine(
             if (!modelFile.exists() || modelFile.length() <= 0L) return@runCatching
             val options = LlmInference.LlmInferenceOptions.builder()
                 .setModelPath(modelFile.absolutePath)
-                .setMaxTokens(32)
+                .setMaxTokens(16)
                 .build()
             llm = LlmInference.createFromOptions(context, options)
             available = true
@@ -51,12 +115,9 @@ class MediaPipeLocalModelEngine(
     override fun classify(question: String): LocalIntent? {
         val engine = llm ?: return null
         return runCatching {
-            val prompt = buildString {
-                append("Classify the question into exactly one label: TIME, SKI, WEATHER or UNKNOWN.\n")
-                append("Question: $question\nLabel:")
-            }
+            val prompt = buildClassificationPrompt(question)
             val response = engine.generateResponse(prompt)
-            parseIntent(response)
+            parseIntentLabel(response)
         }.getOrNull()
     }
 
@@ -66,13 +127,5 @@ class MediaPipeLocalModelEngine(
         available = false
     }
 
-    private fun parseIntent(text: String): LocalIntent {
-        val upper = text.uppercase()
-        return when {
-            upper.contains("TIME") -> LocalIntent.TIME
-            upper.contains("WEATHER") -> LocalIntent.WEATHER
-            upper.contains("SKI") -> LocalIntent.SKI
-            else -> LocalIntent.UNKNOWN
-        }
-    }
+    private fun parseIntent(text: String): LocalIntent = parseIntentLabel(text)
 }

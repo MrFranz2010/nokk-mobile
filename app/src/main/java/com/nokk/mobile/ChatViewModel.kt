@@ -1622,12 +1622,23 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             batteryPercent = batteryPercent,
             locationText = locationText,
         )
+        // Primo tentativo: regole.
         val rules = OfflineVoiceAnswer.answer(question, context)
         if (rules != null) return rules
+        // Secondo tentativo: frase normalizzata.
+        val normalized = OfflineVoiceAnswer.normalize(question)
+        if (normalized != question.lowercase().trim()) {
+            val rules2 = OfflineVoiceAnswer.answer(normalized, context)
+            if (rules2 != null) return rules2
+        }
+        // Tentativi con il modello locale, su più forme della frase.
         if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
-            val intent = withContext(Dispatchers.Default) { localModelManager.classify(question) }
-            if (intent != null && intent != com.nokk.mobile.voice.LocalIntent.UNKNOWN) {
-                return OfflineVoiceAnswer.answerForIntent(intent, context)
+            val variants = listOf(question, normalized).distinct()
+            for (variant in variants) {
+                val intent = withContext(Dispatchers.Default) { localModelManager.classify(variant) }
+                if (intent != null && intent != com.nokk.mobile.voice.LocalIntent.UNKNOWN) {
+                    return OfflineVoiceAnswer.answerForIntent(intent, context)
+                }
             }
         }
         return OfflineVoiceAnswer.NOT_REACHABLE

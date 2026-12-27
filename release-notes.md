@@ -1,3 +1,15 @@
+NOKK Mobile 1.51
+
+Modello locale che capisce davvero:
+
+- Il prompt al modello locale usa ora il formato chat (ChatML) atteso da Qwen2.5-Instruct, con istruzioni chiare ed esempi in italiano; prima mancava il template e il modello non seguiva le istruzioni.
+- La frase viene normalizzata (minuscolo, punteggiatura, spazi) prima della classificazione, e ci sono più tentativi (frase originale e normalizzata) prima di rispondere «non ho capito».
+- Le regole riconoscono più forme italiane e dialettali semplici per ora, sci e meteo.
+- Il controllo del file scaricato verifica nome, dimensione esatta (546.660.344 byte) e SHA-256, così un file completo non viene chiesto di nuovo e un file corrotto viene riscaricato.
+- Modello invariato: Qwen2.5-0.5B-Instruct (0,49 miliardi di parametri, instruct, non base), ~547 MB, fonte pubblica senza login.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.50
 
 Impostazioni esportabili e tema chiaro/scuro/automatico:

@@ -41,31 +41,50 @@ object OfflineVoiceAnswer {
         "promemoria", "reminder", "scrivi", "leggi",
     )
 
-    private val timeKeywords = listOf("ora", "ore", "adesso", "attuale", "che ora")
+    private val timeKeywords = listOf(
+        "ora", "ore", "adesso", "attuale", "che ora", "che ore", "ora esatta",
+        "che giorno", "che data", "data di oggi",
+    )
     private val dateKeywords = listOf("data", "giorno", "giornata", "che giorno", "che data")
     private val batteryKeywords = listOf("batteria")
     private val locationKeywords = listOf("dove sono", "posizione", "dove mi trovo")
 
     private val weatherKeywords = listOf(
         "meteo", "temperatura", "vento", "neve", "cielo", "gradi", "tempo",
+        "pioggia", "sole", "nubi", "nuvoloso", "previsioni",
     )
 
     private val skiKeywords = listOf(
         "km", "chilometri", "distanza", "velocità", "velocita", "dislivello",
         "salita", "discesa", "quota", "altitudine", "metri", "uscita", "oggi",
         "ultima", "discese", "durata", "statistiche", "dati", "velocità massima",
-        "velocita massima", "media", "massima", "minima", "percorso",
+        "velocita massima", "media", "massima", "minima", "percorso", "sci",
     )
 
     private fun isDateQuestion(q: String): Boolean =
         q.contains("che giorno") || q.contains("che data") ||
             q.split(" ").any { it == "giorno" || it == "data" }
 
-    private fun normalize(q: String): String =
+    fun normalize(q: String): String =
         q.lowercase()
             .replace(Regex("[^a-zàèéìòù0-9\\s]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
+
+    fun normalizeQuestion(q: String): String = normalize(q)
+
+    /** Intenzione riconosciuta solo dalle regole (senza modello), o null. */
+    fun ruleIntent(question: String): LocalIntent? {
+        val q = normalize(question)
+        if (q.isBlank()) return null
+        if (nonAnswerable.any { q.contains(it) }) return null
+        return when {
+            timeKeywords.any { q.contains(it) } || isDateQuestion(q) -> LocalIntent.TIME
+            weatherKeywords.any { q.contains(it) } -> LocalIntent.WEATHER
+            skiKeywords.any { q.contains(it) } -> LocalIntent.SKI
+            else -> null
+        }
+    }
 
     /** Vero se la domanda si può rispondere con i dati del telefono. */
     fun isOfflineAnswerable(question: String): Boolean {

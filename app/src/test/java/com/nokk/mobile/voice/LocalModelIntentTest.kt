@@ -1,0 +1,68 @@
+package com.nokk.mobile.voice
+
+import com.nokk.mobile.ski.SkiOuting
+import com.nokk.mobile.ski.SkiWeather
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LocalModelIntentTest {
+
+    @Test
+    fun normalizeRimuovePunteggiaturaEMinuscolo() {
+        assertEquals("che ora è", normalizeQuestion("Che ora è?!"))
+        assertEquals("quanti km ho fatto", normalizeQuestion("  Quanti   KM ho fatto?  "))
+    }
+
+    @Test
+    fun promptContieneTemplateEsempi() {
+        val p = buildClassificationPrompt("Che ora è?")
+        assertTrue(p.contains("<|im_start|>system"))
+        assertTrue(p.contains("<|im_start|>user"))
+        assertTrue(p.contains("che ora è"))
+        assertTrue(p.contains("TIME"))
+        assertTrue(p.contains("SKI"))
+        assertTrue(p.contains("WEATHER"))
+        assertTrue(p.contains("UNKNOWN"))
+    }
+
+    @Test
+    fun parseRiconosceEtichetta() {
+        assertEquals(LocalIntent.TIME, parseIntentLabel("TIME"))
+        assertEquals(LocalIntent.SKI, parseIntentLabel("La risposta è SKI."))
+        assertEquals(LocalIntent.WEATHER, parseIntentLabel("weather"))
+        assertEquals(LocalIntent.UNKNOWN, parseIntentLabel("boh"))
+    }
+
+    @Test
+    fun costantiModelloCoerenti() {
+        assertEquals("Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task", LocalModelManager.MODEL_NAME)
+        assertEquals(546660344L, LocalModelManager.EXPECTED_SIZE_BYTES)
+        assertEquals(64, LocalModelManager.EXPECTED_SHA256.length)
+    }
+
+    @Test
+    fun regoleRiconosconoFrasiItaliane() {
+        assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("che ora è?"))
+        assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("quanti chilometri ho fatto oggi?"))
+        assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("com'è il meteo?"))
+        assertNotNull(OfflineVoiceAnswer.answer("che ore sono adesso?", emptyList(), System.currentTimeMillis()))
+        assertNotNull(OfflineVoiceAnswer.answer("quanti km ho fatto oggi?", listOf(), System.currentTimeMillis()))
+    }
+
+    @Test
+    fun regoleRiconosconoFormeDialettaliSemplici() {
+        // forme con parole chiave presenti
+        assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("che ora xe?"))
+        assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("meteo de oggi"))
+    }
+
+    @Test
+    fun ruleIntentFunziona() {
+        assertEquals(LocalIntent.TIME, OfflineVoiceAnswer.ruleIntent("che ora è?"))
+        assertEquals(LocalIntent.SKI, OfflineVoiceAnswer.ruleIntent("quanti km ho fatto?"))
+        assertEquals(LocalIntent.WEATHER, OfflineVoiceAnswer.ruleIntent("che temperatura fa?"))
+        assertEquals(null, OfflineVoiceAnswer.ruleIntent("apri il calendario"))
+    }
+}
