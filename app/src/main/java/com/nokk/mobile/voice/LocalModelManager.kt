@@ -85,6 +85,63 @@ class LocalModelManager(private val context: Context) {
     fun unload() {
     }
 
+    fun generate(question: String): String? {
+        if (!isDownloaded()) {
+            ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")
+            return null
+        }
+        if (!_modelFile.canRead()) {
+            ErrorLog.log(appContext, "LocalModel", null, "file del modello non leggibile: ${_modelFile}")
+            return null
+        }
+        if (!ensureBound()) {
+            ErrorLog.log(appContext, "LocalModel", null, "processo :llm non pronto (bind fallito)")
+            return null
+        }
+        val messenger = serviceMessenger ?: run {
+            ErrorLog.log(appContext, "LocalModel", null, "processo :llm senza messenger")
+            return null
+        }
+        val latch = CountDownLatch(1)
+        pendingLatch = latch
+        var result: String? = null
+        var failed = false
+        val replyHandler = Handler(Looper.getMainLooper()) { msg ->
+            if (msg.what == LocalModelService.MSG_TEXT) {
+                result = msg.data?.getString(LocalModelService.EXTRA_TEXT)
+            } else {
+                failed = true
+            }
+            latch.countDown()
+            true
+        }
+        val replyMessenger = Messenger(replyHandler)
+        val request = Message.obtain(null, LocalModelService.MSG_GENERATE).apply {
+            data = Bundle().apply { putString(LocalModelService.EXTRA_QUESTION, question) }
+            replyTo = replyMessenger
+        }
+        return try {
+            messenger.send(request)
+            val timeoutSec = if (hasLoaded) 30L else 60L
+            val ok = latch.await(timeoutSec, TimeUnit.SECONDS)
+            pendingLatch = null
+            if (!ok) {
+                ErrorLog.log(appContext, "LocalModel", null, "timeout ${timeoutSec}s in attesa del processo :llm")
+                null
+            } else if (failed) {
+                ErrorLog.log(appContext, "LocalModel", null, "errore dal processo :llm durante la generazione")
+                null
+            } else {
+                hasLoaded = true
+                result
+            }
+        } catch (t: Throwable) {
+            pendingLatch = null
+            ErrorLog.log(appContext, "LocalModel", t, "eccezione durante la generazione")
+            null
+        }
+    }
+
     fun classify(question: String): LocalIntent? {
         if (!isDownloaded()) {
             ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")

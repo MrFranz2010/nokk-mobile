@@ -16,6 +16,14 @@ class LocalModelIntentTest {
     }
 
     @Test
+    fun promptChatContieneSistema() {
+        val p = buildChatPrompt("ciao")
+        assertTrue(p.contains("<|im_start|>system"))
+        assertTrue(p.contains("NOKK"))
+        assertTrue(p.contains("ciao"))
+    }
+
+    @Test
     fun promptContieneTemplateEsempi() {
         val p = buildClassificationPrompt("Che ora è?")
         assertTrue(p.contains("<|im_start|>system"))

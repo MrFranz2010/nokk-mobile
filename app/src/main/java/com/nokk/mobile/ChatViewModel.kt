@@ -1645,6 +1645,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Tentativi con il modello locale, su più forme della frase.
         if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
+            // Prima: intenzioni fisse con dati calcolati dal codice.
             val variants = listOf(question, normalized).distinct()
             for (variant in variants) {
                 val intent = withContext(Dispatchers.Default) { localModelManager.classify(variant) }
@@ -1652,8 +1653,17 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     return OfflineVoiceAnswer.answerForIntent(intent, context)
                 }
             }
+            // Poi: chat libera per chiacchiere e domande semplici.
+            val chat = withContext(Dispatchers.Default) { localModelManager.generate(question) }
+            if (!chat.isNullOrBlank()) {
+                return OfflineVoiceAnswer.OFFLINE_LABEL + chat.trim()
+            }
         }
-        return OfflineVoiceAnswer.NOT_REACHABLE
+        return if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
+            OfflineVoiceAnswer.NOT_REACHABLE
+        } else {
+            com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
+        }
     }
 
     /**

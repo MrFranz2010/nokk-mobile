@@ -1,3 +1,14 @@
+NOKK Mobile 1.52
+
+Modello locale che chiacchiera:
+
+- Con il PC spento, il modello locale non traduce più solo poche intenzioni: risponde anche alle chiacchiere e alle domande semplici in italiano, con un saluto per «ciao».
+- Le regole veloci restano prima del modello per ora, sci e meteo: i dati li calcola il codice, il modello non inventa numeri.
+- Il modello Qwen2.5-0.5B resta piccolo: risposte corte (max ~96 token) e il messaggio «Risposta dal telefono (offline)» compare mentre genera.
+- Il messaggio «Il PC non risponde» compare solo se il modello non è scaricato o non si carica, con indicazione di cosa fare.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.51
 
 Modello locale che capisce davvero:

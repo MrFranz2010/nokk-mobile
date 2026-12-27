@@ -11,6 +11,8 @@ enum class LocalIntent { TIME, SKI, WEATHER, UNKNOWN }
 interface LocalModelEngine {
     fun isAvailable(): Boolean
     fun classify(question: String): LocalIntent?
+    /** Chat libera in italiano, per le chiacchiere e le domande semplici. */
+    fun generate(question: String): String? = null
     fun close()
 }
 
@@ -32,6 +34,22 @@ fun normalizeQuestion(question: String): String =
  * Costruisce il prompt nel formato chat (ChatML) atteso da Qwen2.5-Instruct.
  * Senza il template il modello base/instruct non segue le istruzioni.
  */
+fun buildChatPrompt(question: String): String {
+    val q = normalizeQuestion(question)
+    return buildString {
+        append("<|im_start|>system\n")
+        append("Sei NOKK, un assistente vocale in italiano sul telefono. ")
+        append("Rispondi in modo breve, naturale e amichevole, al massimo due o tre frasi. ")
+        append("Se non sai qualcosa, ammettilo. Non inventare numeri o dati. ")
+        append("Non usare markdown, elenchi o simboli.\n")
+        append("<|im_end|>\n")
+        append("<|im_start|>user\n")
+        append(q)
+        append("\n<|im_end|>\n")
+        append("<|im_start|>assistant\n")
+    }
+}
+
 fun buildClassificationPrompt(question: String): String {
     val q = normalizeQuestion(question)
     return buildString {
@@ -99,7 +117,7 @@ class MediaPipeLocalModelEngine(
             if (!modelFile.exists() || modelFile.length() <= 0L) return@runCatching
             val options = LlmInference.LlmInferenceOptions.builder()
                 .setModelPath(modelFile.absolutePath)
-                .setMaxTokens(16)
+                .setMaxTokens(96)
                 .build()
             llm = LlmInference.createFromOptions(context, options)
             available = true
@@ -119,6 +137,25 @@ class MediaPipeLocalModelEngine(
             val response = engine.generateResponse(prompt)
             parseIntentLabel(response)
         }.getOrNull()
+    }
+
+    override fun generate(question: String): String? {
+        val engine = llm ?: return null
+        return runCatching {
+            val prompt = buildChatPrompt(question)
+            val response = engine.generateResponse(prompt)
+            cleanChatResponse(response)
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    private fun cleanChatResponse(text: String): String {
+        var out = text
+        val end = out.indexOf("<|im_end|>")
+        if (end >= 0) out = out.substring(0, end)
+        out = out.trim()
+        // Toglie eventuali prefissi del modello.
+        out = out.replace(Regex("^assistant\\s*:?\\s*", RegexOption.IGNORE_CASE), "").trim()
+        return out
     }
 
     override fun close() {
