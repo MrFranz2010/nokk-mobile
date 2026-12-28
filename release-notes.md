@@ -1,3 +1,15 @@
+NOKK Mobile 1.56
+
+Chat con il modello sul telefono anche offline:
+
+- Quando il server NOKK non risponde (rete, timeout, PC spento), il modello locale scrive lui la risposta nella chat, con la nota «Risposta dal telefono (offline)».
+- Se il modello non è ancora scaricato, NOKK propone il download dall'app, con peso (~547 MB) e spazio necessario.
+- Messaggi di stato chiari: modello in uso, modello non pronto, download in corso.
+- Nessun crash e nessuna perdita di cronologia con il PC spento.
+- Test unitari aggiornati.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.55
 
 Chat offline più robusta con PC spento:

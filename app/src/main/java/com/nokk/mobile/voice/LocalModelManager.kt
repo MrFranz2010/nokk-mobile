@@ -361,7 +361,7 @@ class LocalModelManager(private val context: Context) {
             if (modelDownloaded)
                 "Il PC non risponde. Riprova quando è acceso."
             else
-                "Modello locale non pronto: scaricalo in Impostazioni."
+                "Modello locale non pronto: scaricalo in Impostazioni (~547 MB, serve spazio libero)."
 
         // Alias per i chiamanti e per i test.
         fun localModelNotReadyMessage(modelDownloaded: Boolean): String = notReadyMessage(modelDownloaded)

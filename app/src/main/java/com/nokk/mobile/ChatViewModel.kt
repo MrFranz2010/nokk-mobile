@@ -1297,9 +1297,18 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                     // Qualsiasi errore del server (rete, 5xx, 530, timeout) prova prima
                     // la risposta locale del telefono. Se il telefono non può rispondere,
                     // mostra un messaggio chiaro invece del codice HTTP.
-                    val localReply = runCatching { buildOfflineReply(message) }.getOrNull()
-                    if (localReply != null && localReply != OfflineVoiceAnswer.NOT_REACHABLE) {
-                        val labeled = OfflineVoiceAnswer.OFFLINE_LABEL + localReply
+                    val localReply = runCatching {
+                        if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
+                            _state.update { it.copy(streaming = "Modello sul telefono in uso…") }
+                        }
+                        buildOfflineReply(message)
+                    }.getOrNull()
+                    val replyable = localReply != null &&
+                        localReply != OfflineVoiceAnswer.NOT_REACHABLE &&
+                        localReply != OfflineVoiceAnswer.MODEL_DISABLED &&
+                        !localReply.startsWith("Modello locale non pronto")
+                    if (replyable) {
+                        val labeled = OfflineVoiceAnswer.OFFLINE_LABEL + localReply!!
                         val updated = _state.value.conversations.map { conversation ->
                             if (conversation.id == chatId) {
                                 conversation.copy(
@@ -1317,10 +1326,14 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         pushChat(chatId)
                         return@launch
                     }
-                    val clearError = if (com.nokk.mobile.voice.isNetworkOrServerError(outcome.error)) {
-                        com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
-                    } else {
-                        outcome.error
+                    val clearError = when {
+                        localReply == OfflineVoiceAnswer.MODEL_DISABLED -> OfflineVoiceAnswer.MODEL_DISABLED
+                        localReply?.startsWith("Modello locale non pronto") == true -> localReply!!
+                        localReply == OfflineVoiceAnswer.NOT_REACHABLE ->
+                            com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
+                        com.nokk.mobile.voice.isNetworkOrServerError(outcome.error) ->
+                            com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
+                        else -> outcome.error
                     }
                     _state.update { it.copy(sending = false, streaming = "", error = clearError) }
                 } else {
@@ -1346,17 +1359,48 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             } catch (expired: SessionExpired) {
                 expireSession()
             } catch (offline: java.io.IOException) {
-                // Nessuna rete: il messaggio resta in coda e parte da solo.
+                // Nessuna rete: prova prima il modello locale sul telefono.
+                val localReply = runCatching {
+                    if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
+                        _state.update { it.copy(streaming = "Modello sul telefono in uso…") }
+                    }
+                    buildOfflineReply(message)
+                }.getOrNull()
+                val replyable = localReply != null &&
+                    localReply != OfflineVoiceAnswer.NOT_REACHABLE &&
+                    localReply != OfflineVoiceAnswer.MODEL_DISABLED &&
+                    !localReply.startsWith("Modello locale non pronto")
+                if (replyable) {
+                    val labeled = OfflineVoiceAnswer.OFFLINE_LABEL + localReply!!
+                    val updated = _state.value.conversations.map { conversation ->
+                        if (conversation.id == chatId) {
+                            conversation.copy(
+                                messages = conversation.messages + ChatMessage("assistant", labeled),
+                                updatedAt = System.currentTimeMillis(),
+                            )
+                        } else {
+                            conversation
+                        }
+                    }
+                    runCatching { persistConversations(updated, _state.value.activeChatId) }
+                    _state.update { it.copy(conversations = updated, sending = false, streaming = "", error = null) }
+                    prefs.lastReply = labeled
+                    refreshWidgets()
+                    pushChat(chatId)
+                    return@launch
+                }
+                // Nessuna risposta locale: il messaggio resta in coda e parte da solo.
                 val pending = addPending(
                     decodeOutbox(prefs.outbox),
                     PendingMessage(chatId, message, System.currentTimeMillis()),
                 )
                 prefs.outbox = encodeOutbox(pending)
+                val clearError = localReply ?: com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
                 _state.update {
                     it.copy(
                         sending = false,
                         streaming = "",
-                        error = null,
+                        error = clearError,
                         outboxCount = pending.size,
                         outboxNotice = "Sei offline: il messaggio partirà appena torna la rete.",
                     )
@@ -1672,6 +1716,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         }
         // Tentativi con il modello locale, su più forme della frase.
         if (prefs.localModelEnabled && localModelManager.isDownloaded()) {
+            _state.update { it.copy(streaming = "Modello sul telefono in uso…") }
             // Prima: intenzioni fisse con dati calcolati dal codice.
             val variants = listOf(question, normalized).distinct()
             for (variant in variants) {
@@ -1762,10 +1807,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
                         callback(if (prefs.shortVoiceReply) OfflineVoiceAnswer.shortenForVoice(reply) else reply)
                         return@launch
                     }
-                    val notReadyMsg = if (localModelManager.isDownloaded())
-                        "Il PC non risponde. Il modello locale non ha capito la domanda: riprova o riformula."
-                    else
-                        "Modello locale non pronto: scaricalo in Impostazioni."
+                    val notReadyMsg = com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
                     _state.update { it.copy(sending = false, streaming = "", error = notReadyMsg) }
                     callback(null)
                     return@launch

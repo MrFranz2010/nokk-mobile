@@ -20,6 +20,7 @@ object OfflineVoiceAnswer {
     const val NOT_REACHABLE = "NOKK sul PC non è raggiungibile, riprova quando è acceso."
     const val MODEL_DISABLED = "Modello locale disattivato in Impostazioni."
     const val OFFLINE_LABEL = "Risposta dal telefono (offline): "
+    const val PHONE_MODEL_LABEL = "Risposta dal modello sul telefono: "
 
     data class Context(
         val nowMillis: Long = System.currentTimeMillis(),
