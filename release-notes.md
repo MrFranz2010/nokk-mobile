@@ -1,3 +1,16 @@
+NOKK Mobile 1.59
+
+Modello locale supportato e più leggero:
+
+- Il modello Qwen 0.5B non è supportato da MediaPipe LLM Inference e faceva crashare il processo :llm: passaggio a Gemma 3 270M int8 (~304 MB), scaricabile da una fonte pubblica senza login.
+- Il prompt passa dal formato ChatML di Qwen al formato Gemma (<start_of_turn>...).
+- Log dell'esito del caricamento del modello in ErrorLog per capire se muore su create, session o generate.
+- Chi ha già il vecchio file Qwen lo vede sostituito automaticamente (viene cancellato all'avvio).
+- Testo e pulsante aggiornati al peso reale (~304 MB).
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
+
 NOKK Mobile 1.58
 
 Modello locale che risponde davvero con il PC spento:

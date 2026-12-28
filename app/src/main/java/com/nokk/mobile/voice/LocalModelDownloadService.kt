@@ -167,11 +167,11 @@ class LocalModelDownloadService : Service() {
         const val EXTRA_URL = "url"
         const val CHANNEL_ID = "model_download"
         const val NOTIFICATION_ID = 1904
-        const val MODEL_NAME = "Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task"
+        const val MODEL_NAME = "gemma3-270m-it-q8.task"
         const val DEFAULT_URL =
-            "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task?download=true"
-        const val EXPECTED_SIZE_BYTES = 546660344L
-        const val EXPECTED_SHA256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
+            "https://huggingface.co/datasets/calm2026/litert-pack-2c3e55/resolve/main/gemma3-270m-it-q8.task?download=true"
+        const val EXPECTED_SIZE_BYTES = 303950933L
+        const val EXPECTED_SHA256 = "0f7147f1c22eaf758b819bbf7841793e4c90096c9352cde7fbe5c631f2265ef5"
 
         fun start(context: Context, url: String = DEFAULT_URL) {
             val intent = Intent(context, LocalModelDownloadService::class.java).putExtra(EXTRA_URL, url)

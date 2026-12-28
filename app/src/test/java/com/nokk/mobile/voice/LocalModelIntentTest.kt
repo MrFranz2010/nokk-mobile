@@ -19,7 +19,7 @@ class LocalModelIntentTest {
     @Test
     fun promptChatContieneSistema() {
         val p = buildChatPrompt("ciao")
-        assertTrue(p.contains("<|im_start|>system"))
+        assertTrue(p.contains("<start_of_turn>system"))
         assertTrue(p.contains("NOKK"))
         assertTrue(p.contains("ciao"))
     }
@@ -27,8 +27,8 @@ class LocalModelIntentTest {
     @Test
     fun promptContieneTemplateEsempi() {
         val p = buildClassificationPrompt("Che ora è?")
-        assertTrue(p.contains("<|im_start|>system"))
-        assertTrue(p.contains("<|im_start|>user"))
+        assertTrue(p.contains("<start_of_turn>system"))
+        assertTrue(p.contains("<start_of_turn>user"))
         assertTrue(p.contains("che ora è"))
         assertTrue(p.contains("TIME"))
         assertTrue(p.contains("SKI"))
@@ -46,8 +46,8 @@ class LocalModelIntentTest {
 
     @Test
     fun costantiModelloCoerenti() {
-        assertEquals("Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task", LocalModelManager.MODEL_NAME)
-        assertEquals(546660344L, LocalModelManager.EXPECTED_SIZE_BYTES)
+        assertEquals("gemma3-270m-it-q8.task", LocalModelManager.MODEL_NAME)
+        assertEquals(303950933L, LocalModelManager.EXPECTED_SIZE_BYTES)
         assertEquals(64, LocalModelManager.EXPECTED_SHA256.length)
     }
 
