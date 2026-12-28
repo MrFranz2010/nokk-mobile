@@ -359,7 +359,7 @@ class LocalModelManager(private val context: Context) {
         /** Messaggio da mostrare quando il server non è raggiungibile. */
         fun notReadyMessage(modelDownloaded: Boolean): String =
             if (modelDownloaded)
-                "Il PC non risponde. Il modello locale non ha capito la domanda: riprova o riformula."
+                "Il PC non risponde. Riprova quando è acceso."
             else
                 "Modello locale non pronto: scaricalo in Impostazioni."
 

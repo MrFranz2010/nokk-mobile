@@ -18,6 +18,7 @@ import java.util.Locale
  */
 object OfflineVoiceAnswer {
     const val NOT_REACHABLE = "NOKK sul PC non è raggiungibile, riprova quando è acceso."
+    const val MODEL_DISABLED = "Modello locale disattivato in Impostazioni."
     const val OFFLINE_LABEL = "Risposta dal telefono (offline): "
 
     data class Context(
@@ -48,6 +49,11 @@ object OfflineVoiceAnswer {
     private val dateKeywords = listOf("data", "giorno", "giornata", "che giorno", "che data")
     private val batteryKeywords = listOf("batteria")
     private val locationKeywords = listOf("dove sono", "posizione", "dove mi trovo")
+
+    val greetingKeywords = listOf(
+        "yo", "ciao", "salve", "hey", "ehi", "buongiorno", "buonasera",
+        "buonanotte", "hello", "hi", "saluti", "hola",
+    )
 
     private val weatherKeywords = listOf(
         "meteo", "temperatura", "vento", "neve", "cielo", "gradi", "tempo",
@@ -92,6 +98,21 @@ object OfflineVoiceAnswer {
         }
     }
 
+    /** Vero se la frase è un saluto semplice. */
+    fun isGreeting(question: String): Boolean {
+        val q = normalize(question)
+        if (q.isBlank()) return false
+        return greetingKeywords.any { q == it || q.startsWith("$it ") }
+    }
+
+    fun isGreetingQuestion(question: String): Boolean = isGreeting(question)
+    fun isSimpleGreeting(question: String): Boolean = isGreeting(question)
+
+    /** Risposta di saluto, senza PC né impostazioni. */
+    fun greetingAnswer(): String = "Ciao! Sono NOKK. Come posso aiutarti?"
+    fun greetingReply(): String = greetingAnswer()
+    fun greetingMessage(): String = greetingAnswer()
+
     /** Vero se la domanda riguarda i compiti o il piano. */
     fun isPlannerQuestion(question: String): Boolean {
         val q = normalize(question)
@@ -104,6 +125,7 @@ object OfflineVoiceAnswer {
         if (q.isBlank()) return false
         if (nonAnswerable.any { q.contains(it) }) return false
         if (plannerKeywords.any { q.contains(it) }) return false
+        if (isGreeting(q)) return true
         return timeKeywords.any { q.contains(it) } ||
             isDateQuestion(q) ||
             weatherKeywords.any { q.contains(it) } ||
@@ -161,6 +183,7 @@ object OfflineVoiceAnswer {
     fun answer(question: String, context: Context): String? {
         if (!isOfflineAnswerable(question)) return null
         val q = normalize(question)
+        if (isGreeting(q)) return greetingAnswer()
         val timeIntent = timeKeywords.any { q.contains(it) }
         val dateIntent = isDateQuestion(q)
         val weatherIntent = weatherKeywords.any { q.contains(it) }

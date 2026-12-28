@@ -1691,7 +1691,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
         } else if (prefs.localModelEnabled) {
             com.nokk.mobile.voice.LocalModelManager.notReadyMessage(localModelManager.isDownloaded())
         } else {
-            "Modello locale disattivato in Impostazioni."
+            com.nokk.mobile.voice.OfflineVoiceAnswer.MODEL_DISABLED
         }
     }
 

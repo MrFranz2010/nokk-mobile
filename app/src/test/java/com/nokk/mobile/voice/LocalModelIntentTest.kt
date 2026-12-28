@@ -83,6 +83,31 @@ class LocalModelIntentTest {
     }
 
     @Test
+    fun pcSpentoSaluto() {
+        assertTrue(OfflineVoiceAnswer.isOfflineAnswerable("yo"))
+        assertTrue(OfflineVoiceAnswer.isGreeting("yo"))
+        val reply = OfflineVoiceAnswer.answer("yo", emptyList(), System.currentTimeMillis())
+        assertNotNull(reply)
+        assertFalse(reply!!.contains("PC", ignoreCase = true))
+        assertFalse(reply.contains("Impostazioni", ignoreCase = true))
+    }
+
+    @Test
+    fun pcSpentoDomandaGenerica() {
+        assertFalse(OfflineVoiceAnswer.isOfflineAnswerable("raccontami una storia"))
+        val msg = LocalModelManager.notReadyMessage(true)
+        assertTrue(msg.contains("PC non risponde"))
+        assertFalse(msg.contains("non ha capito", ignoreCase = true))
+    }
+
+    @Test
+    fun modelloDisattivato() {
+        assertEquals(OfflineVoiceAnswer.MODEL_DISABLED, "Modello locale disattivato in Impostazioni.")
+        val msg = LocalModelManager.notReadyMessage(false)
+        assertTrue(msg.contains("scaricalo", ignoreCase = true))
+    }
+
+    @Test
     fun ruleIntentFunziona() {
         assertEquals(LocalIntent.TIME, OfflineVoiceAnswer.ruleIntent("che ora è?"))
         assertEquals(LocalIntent.SKI, OfflineVoiceAnswer.ruleIntent("quanti km ho fatto?"))

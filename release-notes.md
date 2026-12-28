@@ -1,3 +1,16 @@
+NOKK Mobile 1.55
+
+Chat offline più robusta con PC spento:
+
+- «yo» e i saluti semplici hanno una risposta normale, senza tirare in mezzo PC o impostazioni.
+- Se il modello locale è disattivato o il PC non risponde, NOKK lo dice una volta, chiaro, e poi continua da solo con ora e data, meteo, compiti salvati e dati sci.
+- Mai due errori di fila e niente «il modello non ha capito la domanda» quando il modello non è raggiungibile.
+- La risposta resta segnata «Risposta dal telefono (offline)» quando viene dal telefono.
+- Nessun crash e nessuna perdita di cronologia con il PC spento.
+- Test unitari aggiunti per PC spento + saluto, PC spento + domanda generica, modello disattivato.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.54
 
 Compiti non diventano più sci:
