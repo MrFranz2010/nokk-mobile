@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
@@ -48,9 +49,9 @@ class LocalModelDownloadService : Service() {
         val modelFile = File(dir, MODEL_NAME)
         val tmp = File(dir, "$MODEL_NAME.part")
         val status = File(dir, "download_status")
-        writeStatus(status, "running", 0, null)
-        startForegroundNow(0)
         try {
+            writeStatus(status, "running", 0, null)
+            startForegroundNow(0)
             val client = OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
@@ -95,7 +96,7 @@ class LocalModelDownloadService : Service() {
         } catch (t: Throwable) {
             runCatching { tmp.delete() }
             writeStatus(status, "error", -1, t.message ?: "errore")
-            updateNotification(-1)
+            runCatching { updateNotification(-1) }
         } finally {
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
@@ -118,7 +119,7 @@ class LocalModelDownloadService : Service() {
             this,
             NOTIFICATION_ID,
             notification,
-            0,
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
         )
     }
 
@@ -164,6 +165,48 @@ class LocalModelDownloadService : Service() {
     }
 
     companion object {
+        fun createChannel(context: Context) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (manager.getNotificationChannel(CHANNEL_ID) != null) return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Download modello",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Avviso mentre NOKK scarica il modello locale."
+                setShowBadge(false)
+            }
+            manager.createNotificationChannel(channel)
+        }
+
+        fun buildNotification(context: Context, progress: Int): Notification {
+            createChannel(context)
+            val safe = progress.coerceIn(0, 100)
+            val text = if (progress < 0) {
+                "Download modello in corso. Puoi chiudere l'app."
+            } else {
+                "Download modello in corso: $safe%. Puoi chiudere l'app."
+            }
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setContentTitle("NOKK · Modello locale")
+                .setContentText(text)
+                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            if (progress in 0..100) {
+                builder.setProgress(100, safe, false)
+            } else {
+                builder.setProgress(0, 0, true)
+            }
+            return builder.build()
+        }
+
+        fun notifyProgress(context: Context, progress: Int) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            runCatching { manager.notify(NOTIFICATION_ID, buildNotification(context, progress)) }
+        }
+
         const val EXTRA_URL = "url"
         const val CHANNEL_ID = "model_download"
         const val NOTIFICATION_ID = 1904

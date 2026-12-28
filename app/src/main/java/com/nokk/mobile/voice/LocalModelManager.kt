@@ -36,6 +36,9 @@ class LocalModelManager(private val context: Context) {
     val sizeLabel: String = "~304 MB"
 
     @Volatile private var hasLoaded: Boolean = false
+    @Volatile private var validityKey: Long = Long.MIN_VALUE
+    @Volatile private var validityCached: Boolean = false
+    @Volatile private var validityChecked: Boolean = false
     private var serviceMessenger: Messenger? = null
     @Volatile private var connectLatch: CountDownLatch? = null
     private var pendingLatch: CountDownLatch? = null
@@ -74,9 +77,21 @@ class LocalModelManager(private val context: Context) {
     /** Verifica che il file scaricato abbia nome, dimensione e hash attesi. */
     fun verify(): Boolean = verifyFile()
     fun verifyFile(): Boolean {
-        if (!_modelFile.exists()) return false
-        if (_modelFile.length() != EXPECTED_SIZE_BYTES) return false
-        return runCatching {
+        if (!_modelFile.exists()) {
+            validityChecked = true
+            validityKey = Long.MIN_VALUE
+            validityCached = false
+            return false
+        }
+        val key = _modelFile.length() * 31L + _modelFile.lastModified()
+        if (validityChecked && validityKey == key) return validityCached
+        if (_modelFile.length() != EXPECTED_SIZE_BYTES) {
+            validityKey = key
+            validityCached = false
+            validityChecked = true
+            return false
+        }
+        val result = runCatching {
             val digest = java.security.MessageDigest.getInstance("SHA-256")
             _modelFile.inputStream().use { input ->
                 val buffer = ByteArray(64 * 1024)
@@ -90,6 +105,10 @@ class LocalModelManager(private val context: Context) {
             val hash = digest.digest().joinToString("") { "%02x".format(it) }
             hash.equals(EXPECTED_SHA256, ignoreCase = true)
         }.getOrDefault(false)
+        validityKey = key
+        validityCached = result
+        validityChecked = true
+        return result
     }
     fun isFileValid(): Boolean = verifyFile()
     fun checkFile(): Boolean = verifyFile()
@@ -102,6 +121,9 @@ class LocalModelManager(private val context: Context) {
         _modelFile.delete()
         File(dir, _modelFile.name + ".part").delete()
         File(dir, "download_status").delete()
+        validityChecked = false
+        validityKey = Long.MIN_VALUE
+        validityCached = false
     }
 
     fun unload() {
@@ -109,7 +131,7 @@ class LocalModelManager(private val context: Context) {
 
     fun generateRaw(question: String): String? {
         // Stessa logica di generate, ma senza pulizia: utile per il debug.
-        if (!isDownloaded()) return null
+        if (!isFileValid()) return null
         if (!_modelFile.canRead()) return null
         if (!ensureBound()) return null
         val messenger = serviceMessenger ?: return null
@@ -155,7 +177,7 @@ class LocalModelManager(private val context: Context) {
     }
 
     fun generate(question: String): String? {
-        if (!isDownloaded()) {
+        if (!isFileValid()) {
             ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")
             return null
         }
@@ -212,7 +234,7 @@ class LocalModelManager(private val context: Context) {
     }
 
     fun classify(question: String): LocalIntent? {
-        if (!isDownloaded()) {
+        if (!isFileValid()) {
             ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")
             return null
         }
@@ -295,6 +317,7 @@ class LocalModelManager(private val context: Context) {
         runCatching {
             dir.mkdirs()
             val statusFile = File(dir, "download_status")
+            if (verifyFile()) return@runCatching _modelFile
             statusFile.delete()
             val started = try {
                 LocalModelDownloadService.start(appContext, url)
@@ -303,7 +326,9 @@ class LocalModelManager(private val context: Context) {
                 false
             }
             if (!started) {
-                return@runCatching inProcessDownload(url, onProgress)
+                val file = inProcessDownload(url, onProgress)
+                if (!verifyFile()) error("File scaricato non valido (dimensione o hash).")
+                return@runCatching file
             }
             var last = -1
             var waited = 0
@@ -323,9 +348,16 @@ class LocalModelManager(private val context: Context) {
                 when (state) {
                     "done" -> {
                         if (!_modelFile.exists()) error("Modello non salvato.")
+                        if (!verifyFile()) error("File scaricato non valido (dimensione o hash).")
                         return@runCatching _modelFile
                     }
-                    "error" -> error(err?.ifBlank { null } ?: "Download non riuscito.")
+                    "error" -> {
+                        // Il servizio non è riuscito (permessi, limite di sistema...):
+                        // ripiego sul download dentro il processo dell'app.
+                        val file = inProcessDownload(url, onProgress)
+                        if (!verifyFile()) error("File scaricato non valido (dimensione o hash).")
+                        return@runCatching file
+                    }
                 }
             }
             @Suppress("UNREACHABLE_CODE")
@@ -336,45 +368,55 @@ class LocalModelManager(private val context: Context) {
     private fun inProcessDownload(url: String, onProgress: (Int) -> Unit): File {
         val tmp = File(dir, _modelFile.name + ".part")
         dir.mkdirs()
-        val client = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .build()
-        val request = Request.Builder().url(url).build()
-        client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Download non riuscito (codice ${response.code}).")
-            val body = response.body ?: error("Risposta vuota.")
-            val total = body.contentLength()
-            body.byteStream().use { input ->
-                tmp.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    var read = 0L
-                    var lastPercent = -1
-                    var lastProgressMs = 0L
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        read += n
-                        if (total > 0L) {
-                            val percent = (read * 100 / total).toInt().coerceIn(0, 100)
-                            val now = System.currentTimeMillis()
-                            if (percent != lastPercent && now - lastProgressMs >= 500L) {
-                                lastPercent = percent
-                                lastProgressMs = now
-                                onProgress(percent)
+        LocalModelDownloadService.createChannel(appContext)
+        LocalModelDownloadService.notifyProgress(appContext, 0)
+        try {
+            val client = OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .build()
+            val request = Request.Builder().url(url).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) error("Download non riuscito (codice ${response.code}).")
+                val body = response.body ?: error("Risposta vuota.")
+                val total = body.contentLength()
+                body.byteStream().use { input ->
+                    tmp.outputStream().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var read = 0L
+                        var lastPercent = -1
+                        var lastProgressMs = 0L
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            output.write(buffer, 0, n)
+                            read += n
+                            if (total > 0L) {
+                                val percent = (read * 100 / total).toInt().coerceIn(0, 100)
+                                val now = System.currentTimeMillis()
+                                if (percent != lastPercent && now - lastProgressMs >= 500L) {
+                                    lastPercent = percent
+                                    lastProgressMs = now
+                                    onProgress(percent)
+                                    LocalModelDownloadService.notifyProgress(appContext, percent)
+                                }
                             }
                         }
                     }
                 }
             }
+            if (tmp.exists()) {
+                if (_modelFile.exists()) _modelFile.delete()
+                if (!tmp.renameTo(_modelFile)) error("Impossibile salvare il modello.")
+            }
+            if (!_modelFile.exists()) error("Modello non salvato.")
+            LocalModelDownloadService.notifyProgress(appContext, 100)
+            return _modelFile
+        } catch (t: Throwable) {
+            runCatching { tmp.delete() }
+            runCatching { LocalModelDownloadService.notifyProgress(appContext, -1) }
+            throw t
         }
-        if (tmp.exists()) {
-            if (_modelFile.exists()) _modelFile.delete()
-            if (!tmp.renameTo(_modelFile)) error("Impossibile salvare il modello.")
-        }
-        if (!_modelFile.exists()) error("Modello non salvato.")
-        return _modelFile
     }
 
     companion object {

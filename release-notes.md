@@ -1,3 +1,17 @@
+NOKK Mobile 1.60
+
+Download del modello locale corretto:
+
+- Il servizio di download usa il tipo di primo piano dataSync (richiesto su Android 14/15); prima crashava subito con InvalidForegroundServiceTypeException.
+- Se il servizio non parte comunque, NOKK ripiega sul download dentro l'app, con notifica di avanzamento.
+- Lo stato del download viene sempre scritto, anche in caso di errore; Impostazioni mostra il messaggio e permette di riprovare.
+- Dopo il download vengono confrontati dimensione e SHA-256; se il file è già valido non viene riproposto il download.
+- Avanzamento scritto al massimo ogni 500 ms e niente polling stretto, per evitare di scaldare il telefono.
+- Il modello resta considerato scaricato finché il file è valido.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
+
 NOKK Mobile 1.59
 
 Modello locale supportato e più leggero:
