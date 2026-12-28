@@ -77,28 +77,40 @@ class LocalModelService : Service() {
         return File(dir, com.nokk.mobile.voice.LocalModelManager.MODEL_NAME)
     }
 
-    private fun classify(question: String): LocalIntent? {
-        if (engine == null) {
-            val file = modelFile()
-            val created = MediaPipeLocalModelEngine(this, file)
-            engine = if (created.isAvailable()) created else {
-                created.close()
-                null
-            }
+    private fun ensureEngine(): LocalModelEngine? {
+        val current = engine
+        if (current != null && current.isAvailable()) return current
+        runCatching { current?.close() }
+        engine = null
+        val file = modelFile()
+        val created = MediaPipeLocalModelEngine(this, file)
+        engine = if (created.isAvailable()) created else {
+            created.close()
+            null
         }
-        return engine?.classify(question)
+        return engine
+    }
+
+    private fun classify(question: String): LocalIntent? {
+        val eng = ensureEngine() ?: return null
+        val first = eng.classify(question)
+        if (first != null) return first
+        // Ricarica il motore e riprova una volta.
+        runCatching { eng.close() }
+        engine = null
+        val reloaded = ensureEngine() ?: return null
+        return reloaded.classify(question)
     }
 
     private fun generate(question: String, raw: Boolean = false): String? {
-        if (engine == null) {
-            val file = modelFile()
-            val created = MediaPipeLocalModelEngine(this, file)
-            engine = if (created.isAvailable()) created else {
-                created.close()
-                null
-            }
-        }
-        return if (raw) engine?.generateRaw(question) else engine?.generate(question)
+        val eng = ensureEngine() ?: return null
+        val first = if (raw) eng.generateRaw(question) else eng.generate(question)
+        if (!first.isNullOrBlank()) return first
+        // Ricarica il motore e riprova una volta.
+        runCatching { eng.close() }
+        engine = null
+        val reloaded = ensureEngine() ?: return null
+        return if (raw) reloaded.generateRaw(question) else reloaded.generate(question)
     }
 
     override fun onBind(intent: Intent?): IBinder {

@@ -1,3 +1,16 @@
+NOKK Mobile 1.57
+
+Modello locale che risponde a più domande di fila con il PC spento:
+
+- Dopo la prima risposta il modello sul telefono continua a rispondere anche alle domande successive: il collegamento al processo del modello viene rifatto se si chiude o va in crash.
+- Se il motore locale fallisce o restituisce una risposta vuota, NOKK ricarica il motore e riprova una volta.
+- Se il modello non ce la fa davvero, il messaggio è «Il modello sul telefono non ha risposto, riprova.» e non parla del PC.
+- Le risposte del modello hanno la nota «Risposta dal modello sul telefono:»; quelle delle regole restano «Risposta dal telefono (offline):».
+- Cronologia e chat restano; nessun crash.
+- Test unitari aggiornati.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
 NOKK Mobile 1.56
 
 Chat con il modello sul telefono anche offline:

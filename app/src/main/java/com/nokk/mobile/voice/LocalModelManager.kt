@@ -29,22 +29,36 @@ class LocalModelManager(private val context: Context) {
 
     @Volatile private var hasLoaded: Boolean = false
     private var serviceMessenger: Messenger? = null
-    private val connectLatch = CountDownLatch(1)
+    @Volatile private var connectLatch: CountDownLatch? = null
     private var pendingLatch: CountDownLatch? = null
     private var bindStarted = false
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             serviceMessenger = binder?.let { Messenger(it) }
-            connectLatch.countDown()
+            connectLatch?.countDown()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             serviceMessenger = null
             bindStarted = false
+            hasLoaded = false
+            connectLatch?.countDown()
             pendingLatch?.countDown()
             ErrorLog.log(appContext, "LocalModel", null, "processo :llm disconnesso o in crash")
         }
+    }
+
+    /** Scollega il servizio :llm per forzare un rebind e il ricaricamento del motore. */
+    fun reset() {
+        try {
+            appContext.unbindService(connection)
+        } catch (_: Throwable) {
+        }
+        serviceMessenger = null
+        bindStarted = false
+        hasLoaded = false
+        connectLatch = null
     }
 
     fun isDownloaded(): Boolean = _modelFile.exists() && _modelFile.length() == EXPECTED_SIZE_BYTES
@@ -248,12 +262,14 @@ class LocalModelManager(private val context: Context) {
             if (serviceMessenger != null) return true
             if (!bindStarted) {
                 bindStarted = true
+                connectLatch = CountDownLatch(1)
                 val intent = Intent(appContext, LocalModelService::class.java)
                 appContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
             }
         }
+        val latch = connectLatch ?: return false
         return try {
-            connectLatch.await(10, TimeUnit.SECONDS) && serviceMessenger != null
+            latch.await(10, TimeUnit.SECONDS) && serviceMessenger != null
         } catch (_: InterruptedException) {
             false
         }

@@ -19,6 +19,7 @@ import java.util.Locale
 object OfflineVoiceAnswer {
     const val NOT_REACHABLE = "NOKK sul PC non è raggiungibile, riprova quando è acceso."
     const val MODEL_DISABLED = "Modello locale disattivato in Impostazioni."
+    const val MODEL_NO_REPLY = "Il modello sul telefono non ha risposto, riprova."
     const val OFFLINE_LABEL = "Risposta dal telefono (offline): "
     const val PHONE_MODEL_LABEL = "Risposta dal modello sul telefono: "
 
