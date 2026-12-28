@@ -2,6 +2,7 @@ package com.nokk.mobile.voice
 
 import android.content.Context
 import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.LlmInferenceSession
 import java.io.File
 
 /** Intenzioni che il modello locale può scegliere. I dati li mette il codice. */
@@ -40,10 +41,10 @@ fun buildChatPrompt(question: String): String {
     val q = normalizeQuestion(question)
     return buildString {
         append("<|im_start|>system\n")
-        append("Sei NOKK, un assistente vocale in italiano sul telefono. ")
-        append("Rispondi in modo breve, naturale e amichevole, al massimo due o tre frasi. ")
-        append("Se non sai qualcosa, ammettilo. Non inventare numeri o dati. ")
-        append("Non usare markdown, elenchi o simboli.\n")
+        append("Sei NOKK, assistente vocale italiano. ")
+        append("Rispondi in modo breve e naturale, al massimo due frasi. ")
+        append("Se non sai, ammettilo. Non inventare dati. ")
+        append("Niente markdown o elenchi.\n")
         append("<|im_end|>\n")
         append("<|im_start|>user\n")
         append(q)
@@ -119,7 +120,8 @@ class MediaPipeLocalModelEngine(
             if (!modelFile.exists() || modelFile.length() <= 0L) return@runCatching
             val options = LlmInference.LlmInferenceOptions.builder()
                 .setModelPath(modelFile.absolutePath)
-                .setMaxTokens(96)
+                .setMaxTokens(1024)
+                .setMaxTopK(40)
                 .build()
             llm = LlmInference.createFromOptions(context, options)
             available = true
@@ -132,14 +134,36 @@ class MediaPipeLocalModelEngine(
 
     override fun isAvailable(): Boolean = available && llm != null
 
+    private fun runGeneration(prompt: String, temperature: Float, topK: Int): String? {
+        val engine = llm ?: return null
+        val sessionOptions = LlmInferenceSession.LlmInferenceSessionOptions.builder()
+            .setTemperature(temperature)
+            .setTopK(topK)
+            .setTopP(0.9f)
+            .build()
+        val session = LlmInferenceSession.createFromOptions(engine, sessionOptions)
+        return try {
+            session.addQueryChunk(prompt)
+            session.generateResponse()
+        } finally {
+            runCatching { session.close() }
+        }
+    }
+
     override fun classify(question: String): LocalIntent? {
         val engine = llm ?: return null
         return runCatching {
             val prompt = buildClassificationPrompt(question)
-            val response = engine.generateResponse(prompt)
+            val tokenCount = engine.sizeInTokens(prompt)
+            android.util.Log.d("NOKK_LLM", "classify prompt tokens: $tokenCount")
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "classify prompt tokens: $tokenCount")
+            val response = runGeneration(prompt, 0.1f, 10) ?: engine.generateResponse(prompt)
             android.util.Log.d("NOKK_LLM", "raw classify response: " + response)
             com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "raw classify response: " + response)
             parseIntentLabel(response)
+        }.onFailure { t ->
+            android.util.Log.e("NOKK_LLM", "classify failed", t)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", t, "classify fallito: ${t.message}")
         }.getOrNull()
     }
 
@@ -147,13 +171,19 @@ class MediaPipeLocalModelEngine(
         val engine = llm ?: return null
         return runCatching {
             val prompt = buildChatPrompt(question)
-            val response = engine.generateResponse(prompt)
+            val tokenCount = engine.sizeInTokens(prompt)
+            android.util.Log.d("NOKK_LLM", "generate prompt tokens: $tokenCount")
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "generate prompt tokens: $tokenCount")
+            val response = runGeneration(prompt, 0.3f, 20) ?: engine.generateResponse(prompt)
             android.util.Log.d("NOKK_LLM", "raw generate response: " + response)
             com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "raw generate response: " + response)
             val cleaned = cleanChatResponse(response)
             android.util.Log.d("NOKK_LLM", "cleaned generate response: " + cleaned)
             com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "cleaned generate response: " + cleaned)
             if (cleaned.isNotBlank()) cleaned else response.trim()
+        }.onFailure { t ->
+            android.util.Log.e("NOKK_LLM", "generate failed", t)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", t, "generate fallito: ${t.message}")
         }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 
@@ -161,10 +191,16 @@ class MediaPipeLocalModelEngine(
         val engine = llm ?: return null
         return runCatching {
             val prompt = buildChatPrompt(question)
-            val response = engine.generateResponse(prompt)
+            val tokenCount = engine.sizeInTokens(prompt)
+            android.util.Log.d("NOKK_LLM", "generateRaw prompt tokens: $tokenCount")
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "generateRaw prompt tokens: $tokenCount")
+            val response = runGeneration(prompt, 0.3f, 20) ?: engine.generateResponse(prompt)
             android.util.Log.d("NOKK_LLM", "raw generate response: " + response)
             com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", null, "raw generate response: " + response)
             response
+        }.onFailure { t ->
+            android.util.Log.e("NOKK_LLM", "generateRaw failed", t)
+            com.nokk.mobile.data.ErrorLog.log(context, "LocalModel", t, "generateRaw fallito: ${t.message}")
         }.getOrNull()
     }
 

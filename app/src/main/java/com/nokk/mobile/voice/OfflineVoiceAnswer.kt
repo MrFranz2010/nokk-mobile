@@ -191,7 +191,7 @@ object OfflineVoiceAnswer {
         val weatherIntent = weatherKeywords.any { q.contains(it) }
         val batteryIntent = batteryKeywords.any { q.contains(it) }
         val locationIntent = locationKeywords.any { q.contains(it) }
-        val skiIntent = skiKeywords.any { q.contains(it) } || (!timeIntent && !dateIntent && !weatherIntent && !batteryIntent && !locationIntent)
+        val skiIntent = skiKeywords.any { q.contains(it) }
 
         val parts = ArrayList<String>()
         if (timeIntent) {

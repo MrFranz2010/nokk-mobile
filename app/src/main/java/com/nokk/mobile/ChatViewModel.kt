@@ -1666,14 +1666,21 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
     fun testLocalModel() {
         viewModelScope.launch {
             val raw = withContext(Dispatchers.Default) { localModelManager.generateRaw("ciao") }
+            val error = if (raw.isNullOrBlank()) localModelManager.lastModelError() else null
             _state.update {
                 it.copy(
-                    settingsMessage = if (raw.isNullOrBlank()) {
+                    settingsMessage = if (!raw.isNullOrBlank()) {
+                        "Test modello (grezzo): $raw"
+                    } else if (error == null) {
                         "Test modello: nessuna risposta (modello non disponibile o errore)."
                     } else {
-                        "Test modello (grezzo): $raw"
+                        null
                     },
-                    settingsError = null,
+                    settingsError = if (raw.isNullOrBlank() && error != null) {
+                        "Test modello: $error"
+                    } else {
+                        null
+                    },
                 )
             }
         }
@@ -1739,7 +1746,7 @@ class ChatViewModel(app: Application) : AndroidViewModel(app) {
             val variants = listOf(question, normalized).distinct()
             for (variant in variants) {
                 val intent = withContext(Dispatchers.Default) { localModelManager.classify(variant) }
-                if (intent != null) {
+                if (intent != null && intent != com.nokk.mobile.voice.LocalIntent.UNKNOWN) {
                     val intentReply = OfflineVoiceAnswer.answerForIntent(intent, context)
                     if (intentReply.isNotBlank() && intentReply != OfflineVoiceAnswer.NOT_REACHABLE) {
                         return intentReply to false

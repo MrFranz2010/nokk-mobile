@@ -1,3 +1,16 @@
+NOKK Mobile 1.58
+
+Modello locale che risponde davvero con il PC spento:
+
+- Il limite di token del modello locale passa da 96 a 1024: prima il prompt superava il limite e il modello non rispondeva mai.
+- Parametri di generazione ragionevoli per un modello piccolo (temperatura bassa, topK) e prompt di sistema più corto.
+- Se generateResponse lancia un'eccezione, l'errore viene loggato in ErrorLog e il test del modello in Impostazioni lo mostra.
+- Le regole offline non intercettano più frasi generiche (come «quanto fa 1+1» o «raccontami una barzelletta»): arrivano al modello locale. Le regole restano solo per saluti, ora, sci, meteo, batteria, posizione.
+- Cronologia e chat restano; nessun crash.
+
+Installa sopra la versione precedente: uscite, storico e impostazioni restano.
+
+
 NOKK Mobile 1.57
 
 Modello locale che risponde a più domande di fila con il PC spento:

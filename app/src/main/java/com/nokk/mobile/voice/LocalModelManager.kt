@@ -141,6 +141,11 @@ class LocalModelManager(private val context: Context) {
         }
     }
 
+    fun lastModelError(): String? {
+        val text = ErrorLog.read(appContext)
+        return text.lines().lastOrNull { it.contains("[LocalModel]") }?.trim()?.takeIf { it.isNotBlank() }
+    }
+
     fun generate(question: String): String? {
         if (!isDownloaded()) {
             ErrorLog.log(appContext, "LocalModel", null, "modello non scaricato o file mancante")
